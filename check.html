@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Module Check</title>
+<style>
+  body { background:#0b111a; color:#e6eef7; font:14px/1.6 ui-monospace,monospace; padding:18px; }
+  .ok { color:#5be3cc; } .err { color:#ff7a8a; font-weight:700; } .wait { color:#ffd977; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+    "@sparkjsdev/spark": "https://sparkjs.dev/releases/spark/2.4.0/spark.module.js",
+    "@viggle/splat-engine-three": "https://esm.sh/@viggle/splat-engine-three?external=three"
+  }
+}
+</script>
+</head>
+<body>
+<h3>Module Boot Check</h3>
+<div id="log"></div>
+<script type="module">
+  const log = document.getElementById('log');
+  const add = (cls, text) => {
+    const p = document.createElement('div');
+    p.className = cls;
+    p.textContent = text;
+    log.appendChild(p);
+  };
+
+  add('wait', 'Protocol: ' + location.protocol + ' | URL: ' + location.href);
+  if (location.protocol === 'file:') {
+    add('err', 'STOP: Opened with file:// — modules cannot load. Use GitHub Pages or a local server.');
+  }
+
+  const targets = [
+    'three',
+    'three/addons/controls/OrbitControls.js',
+    'three/addons/webxr/XRHandModelFactory.js',
+    'three/addons/webxr/XRControllerModelFactory.js',
+    'three/addons/loaders/GLTFLoader.js',
+    '@sparkjsdev/spark',
+    '@viggle/splat-engine-three',
+    './physics.js',
+    './models.js',
+    './hands.js',
+    './interactions.js',
+    './visuals.js',
+  ];
+
+  for (const t of targets) {
+    try {
+      if (t.startsWith('./')) {
+        const res = await fetch(t, { cache: 'no-cache' });
+        if (!res.ok) {
+          add('err', `FAIL ${t} -> HTTP ${res.status} (missing or wrong filename)`);
+          continue;
+        }
+      }
+      await import(t);
+      add('ok', `OK   ${t}`);
+    } catch (e) {
+      add('err', `FAIL ${t} -> ${e.message || e}`);
+    }
+  }
+</script>
+</body>
+</html>
