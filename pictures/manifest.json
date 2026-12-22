@@ -1,0 +1,5 @@
+{
+  "frames": ["frame1.png", "frame2.png", "frame3.png"],
+  "family": "family.png",
+  "memories": ["memory1.png", "memory2.png", "memory3.png"]
+}
