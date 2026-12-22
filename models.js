@@ -6,7 +6,7 @@ import { VSplatLoader, SplatClipLoader } from '@viggle/splat-engine-three';
 const { SplatMesh } = SparkMod;
 
 // ---------------------------------------------------------------------------
-// Mixamo FBX -> VSplat skeleton animation bridge (preserved from index.html)
+// Mixamo FBX -> VSplat skeleton animation bridge (preserved from original)
 // ---------------------------------------------------------------------------
 const VSPLAT_MAP = {
   Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03',
@@ -300,7 +300,6 @@ function makeFallbackTexture(type = 'frame', label = '') {
     g.addColorStop(1, '#262432');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 512, 384);
-    // Warm symbolic family silhouettes (father, child, mother)
     ctx.fillStyle = 'rgba(255,244,225,0.88)';
     const drawPerson = (x, y, r, w, h) => {
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
@@ -310,7 +309,6 @@ function makeFallbackTexture(type = 'frame', label = '') {
     drawPerson(344, 158, 31, 78, 162);
     ctx.fillStyle = 'rgba(255,220,168,0.96)';
     drawPerson(256, 198, 25, 62, 132);
-    // Soft heart halo
     ctx.strokeStyle = 'rgba(255,248,220,0.55)';
     ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(256, 185, 130, 0, Math.PI * 2); ctx.stroke();
@@ -349,30 +347,20 @@ function makeFallbackTexture(type = 'frame', label = '') {
   return tex;
 }
 
-/**
- * Clean, unlabeled dark capsule box fallback for drug.glb
- * (Strictly NO pills or drug paraphernalia visible!)
- */
 function buildDrugFallback() {
   const group = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.24, 0.085),
     new THREE.MeshStandardMaterial({
-      color: 0x262930,
-      roughness: 0.45,
-      metalness: 0.3,
-      emissive: 0x451d24,
-      emissiveIntensity: 0.45,
+      color: 0x262930, roughness: 0.45, metalness: 0.3,
+      emissive: 0x451d24, emissiveIntensity: 0.45,
     })
   );
   const band = new THREE.Mesh(
     new THREE.BoxGeometry(0.184, 0.032, 0.089),
     new THREE.MeshStandardMaterial({
-      color: 0x7d3a44,
-      roughness: 0.35,
-      metalness: 0.2,
-      emissive: 0x6b1f2c,
-      emissiveIntensity: 0.65,
+      color: 0x7d3a44, roughness: 0.35, metalness: 0.2,
+      emissive: 0x6b1f2c, emissiveIntensity: 0.65,
     })
   );
   band.position.y = 0.04;
@@ -380,34 +368,21 @@ function buildDrugFallback() {
   return group;
 }
 
-/**
- * Dignified ornate Mushaf fallback (deep emerald leather + golden border & light).
- */
 export function buildQuranFallback() {
   const group = new THREE.Group();
   const coverMat = new THREE.MeshStandardMaterial({
-    color: 0x0f4c3a,
-    roughness: 0.48,
-    metalness: 0.32,
-    emissive: 0x0d3326,
-    emissiveIntensity: 0.45,
+    color: 0x0f4c3a, roughness: 0.48, metalness: 0.32,
+    emissive: 0x0d3326, emissiveIntensity: 0.45,
   });
   const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xe8c46a,
-    roughness: 0.28,
-    metalness: 0.85,
-    emissive: 0xa67c22,
-    emissiveIntensity: 0.38,
+    color: 0xe8c46a, roughness: 0.28, metalness: 0.85,
+    emissive: 0xa67c22, emissiveIntensity: 0.38,
   });
   const pagesMat = new THREE.MeshStandardMaterial({
-    color: 0xf7eed8,
-    roughness: 0.82,
-    metalness: 0.02,
-    emissive: 0xffe4ad,
-    emissiveIntensity: 0.18,
+    color: 0xf7eed8, roughness: 0.82, metalness: 0.02,
+    emissive: 0xffe4ad, emissiveIntensity: 0.18,
   });
 
-  // Slightly angled dignified book body
   const book = new THREE.Group();
   const cover = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.056), coverMat);
   const pages = new THREE.Mesh(new THREE.BoxGeometry(0.228, 0.304, 0.042), pagesMat);
@@ -415,7 +390,6 @@ export function buildQuranFallback() {
   const spine = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.322, 0.062), goldMat);
   spine.position.x = -0.114;
 
-  // Golden ornament frame on front & back
   const frameGeo = new THREE.RingGeometry(0.055, 0.068, 8);
   const fFront = new THREE.Mesh(frameGeo, goldMat);
   fFront.position.set(0.01, 0, 0.0295);
@@ -423,21 +397,16 @@ export function buildQuranFallback() {
   fBack.rotation.y = Math.PI;
   fBack.position.z = -0.0295;
 
-  // Thin glowing gold edge halo
   const border = new THREE.Mesh(
     new THREE.BoxGeometry(0.20, 0.275, 0.06),
     new THREE.MeshBasicMaterial({ color: 0xffd778, wireframe: true, transparent: true, opacity: 0.35 })
   );
 
-  // Subtle warm light core
   const glow = new THREE.Mesh(
     new THREE.SphereGeometry(0.24, 16, 12),
     new THREE.MeshBasicMaterial({
-      color: 0xffe194,
-      transparent: true,
-      opacity: 0.12,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      color: 0xffe194, transparent: true, opacity: 0.12,
+      depthWrite: false, blending: THREE.AdditiveBlending,
     })
   );
 
@@ -447,19 +416,12 @@ export function buildQuranFallback() {
   return group;
 }
 
-/**
- * Dignified luminous humanoid fallback when a .vsplat character is missing.
- */
 function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x222630, pose = 'standing' } = {}) {
   const root = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({
-    color,
-    emissive,
-    emissiveIntensity: 0.55,
-    roughness: 0.72,
-    metalness: 0.05,
-    transparent: true,
-    opacity: 0.92,
+    color, emissive, emissiveIntensity: 0.55,
+    roughness: 0.72, metalness: 0.05,
+    transparent: true, opacity: 0.92,
   });
 
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 6, 12), mat);
@@ -497,7 +459,6 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x222630, pose = 
     update(dt) {
       elapsed += dt;
       if (pose === 'broken') {
-        // Shivering, bowed, then gently lifting head toward viewer
         const lift = THREE.MathUtils.clamp((elapsed - 6) / 8, 0, 1);
         const shiver = (1 - lift * 0.7) * Math.sin(elapsed * 26) * 0.008;
         torso.rotation.x = THREE.MathUtils.lerp(0.38, 0.05, lift);
@@ -507,7 +468,6 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x222630, pose = 
         armL.rotation.x = THREE.MathUtils.lerp(-0.5, -0.1, lift);
         armR.rotation.x = THREE.MathUtils.lerp(-0.5, -0.1, lift);
       } else if (pose === 'openArms') {
-        // Parents reaching warmly forward
         const breath = Math.sin(elapsed * 1.4) * 0.03;
         armL.rotation.x = -1.15 + breath;
         armL.rotation.z = 0.25;
@@ -516,7 +476,6 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x222630, pose = 
         headPivot.rotation.x = -0.06 + breath * 0.5;
         torso.position.y = 1.12 + breath * 0.35;
       } else {
-        // Calm reassured stance
         const breath = Math.sin(elapsed * 1.6) * 0.015;
         torso.position.y = 1.12 + breath;
         armL.rotation.z = 0.12;
@@ -622,7 +581,7 @@ export class AssetManager {
     }[sceneId] || [];
 
     for (const u of urls) {
-      this.fetchBytes(u).catch(() => { /* silent preload miss; fallback handled on mount */ });
+      this.fetchBytes(u).catch(() => {});
     }
   }
 
@@ -732,8 +691,7 @@ export class AssetManager {
         const box = new THREE.Box3().setFromObject(obj);
         const size = box.getSize(new THREE.Vector3());
         if (size.y > 0.001) {
-          const s = targetHeight / size.y;
-          obj.scale.multiplyScalar(s);
+          obj.scale.multiplyScalar(targetHeight / size.y);
         }
       }
       return {
