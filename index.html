@@ -24,6 +24,7 @@ button:disabled{opacity:.4}
 <script type="module">
 import * as THREE from 'three';
 import {SparkRenderer} from '@sparkjsdev/spark';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {createHands} from './hands.js';
 import {textPanel,touchTarget,touching,stopGesture} from './interactions.js';
 import {loadSplat,loadCharacter,disposeModel} from './models.js';
@@ -36,12 +37,19 @@ const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-pe
 renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;
 renderer.xr.setReferenceSpaceType('local-floor');
 document.body.prepend(renderer.domElement);
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x05080d);
+const env=new THREE.Scene();env.background=new THREE.Color(0x05080d);
+const scene=new THREE.Scene();renderer.autoClear=false;
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.04,600);camera.position.set(0,1.6,0);
 scene.add(new THREE.HemisphereLight(0xffffff,0x263344,1.2));
-scene.add(new SparkRenderer({renderer,preUpdate:true,sortRadial:true,minSortIntervalMs:28,maxStdDev:Math.sqrt(2.25),maxPixelRadius:72,lodSplatCount:400000,maxSh:3}));
+env.add(new SparkRenderer({renderer,preUpdate:true,sortRadial:true,minSortIntervalMs:28,maxStdDev:Math.sqrt(2.25),maxPixelRadius:72,lodSplatCount:400000,maxSh:3}));
 const hands=createHands(renderer,scene);
 
+let drug=null;
+new GLTFLoader().load('models/drug.glb',g=>{
+ const box=new THREE.Box3().setFromObject(g.scene),k=.15/Math.max(...box.getSize(new THREE.Vector3()).toArray());
+ g.scene.scale.setScalar(k);g.scene.position.copy(box.getCenter(new THREE.Vector3())).multiplyScalar(-k);
+ drug=g.scene;
+},undefined,()=>console.warn('models/drug.glb مفقود'));
 // touch: 'wait' ينتظر اللمس بعد الثواني المحددة، و null ينتقل تلقائياً
 const SCENES=[
  {splat:'models/storm.spz',audio:'audio/storm.mp3',secs:30,touch:'wait',friend:true},
@@ -57,10 +65,11 @@ function preload(i){
  const jobs=[];
  if(s.splat)jobs.push(loadSplat(s.splat));
  if(s.friend)jobs.push(loadCharacter('models/myfriend.vsplat','models/myfriend.fbx').then(m=>(m.position.set(0,0,-2),m)));
- const p=Promise.allSettled(jobs).then(r=>r.flatMap(x=>x.status==='fulfilled'?[x.value]:(console.warn(x.reason),[])));
+ const p=Promise.allSettled(jobs).then(r=>r.flatMap(x=>x.status==='fulfilled'?[x.value]:(console.warn(x.reason),[{missing:String(x.reason.message||x.reason)}])));
  cache.set(i,p);return p;
 }
 
+let loading=false;
 let listener,sound=null,fading=[];
 const buffers=new THREE.AudioLoader();
 function playAudio(url,token){
@@ -77,13 +86,22 @@ function place(obj,dist,drop){
  scene.add(obj);ui.push(obj);return obj;
 }
 async function go(i){
- const token=++run;index=i;time=0;hinted=false;target=null;
+ const token=++run;index=i;time=0;hinted=false;target=null;loading=true;
  ui.forEach(o=>o.userData.dispose());ui=[];
- models.forEach(disposeModel);models=[];cache.forEach((p,k)=>{if(k!==i&&k!==i+1){p.then(a=>a.forEach(disposeModel));cache.delete(k)}});
  const s=SCENES[i];playAudio(s.audio,token);
- const loaded=await(preload(i));
+ if(models.length)place(textPanel('لحظة...',.4),1.2,0);
+ const loaded=await preload(i);
  if(token!==run)return;
- cache.delete(i);models=loaded;models.forEach(m=>scene.add(m));
+ // لا نحذف المشهد السابق إلا بعد جاهزية الجديد
+ ui.forEach(o=>o.userData.dispose());ui=[];
+ models.forEach(disposeModel);
+ cache.delete(i);cache.forEach((p,k)=>{if(k!==i+1){p.then(a=>a.forEach(m=>m.missing||disposeModel(m)));cache.delete(k)}});
+ models=loaded.filter(m=>!m.missing);
+ models.forEach(m=>(m.userData.isVsplat?scene:env).add(m));
+ loading=false;
+ const missing=loaded.filter(m=>m.missing).map(m=>m.missing).join(' ');
+ if(missing)place(textPanel('ملف لم يُحمّل: '+missing,1),1.3,-.3);
+ else if(!s.splat&&!s.calm)place(textPanel(`المشهد ${i+1} لم يُبنَ بعد`,.8),1.3,0);
  if(i<4)preload(i+1);
  if(s.final)place(textPanel(`باب التوبة مفتوح... وأول خطوة أن تطلب المساعدة. ${HELP_NAME}: ${HELP_PHONE}`,1.2),1.4,0);
  if(s.calm)place(textPanel(`خذ نفساً هادئاً. أنت بأمان. ${HELP_NAME}: ${HELP_PHONE}`,1.1),1.3,0);
@@ -91,14 +109,17 @@ async function go(i){
 const stop=stopGesture(hands,camera,()=>{if(!SCENES[index]?.calm)go(5)});
 const clock=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
- const dt=Math.min(clock.getDelta(),.1),s=SCENES[index];
+ const dt=Math.min(clock.getDelta(),.1),s=loading?null:SCENES[index];
  hands.update(dt);
  if(s){
   time+=dt;stop(dt);
   models.forEach(m=>{if(m.userData.clip)m.update(dt)});
   if(time>=s.secs){
    if(!s.touch)go(index+1);
-   else if(!target)target=place(touchTarget(),.55,.35);
+   else if(!target){
+    target=place(touchTarget(),.55,.35);
+    if(index===0&&drug){target.children[0].visible=false;target.add(drug)}
+   }
    else{
     const h=touching(hands,target);
     if(h){hands.pulse(h);go(index+1)}
@@ -108,6 +129,9 @@ renderer.setAnimationLoop(()=>{
  }
  if(sound&&sound.getVolume()<1)sound.setVolume(Math.min(1,sound.getVolume()+dt/2));
  fading=fading.filter(a=>{const v=a.getVolume()-dt/2;if(v>0){a.setVolume(v);return true}a.stop();return false});
+ renderer.clear();
+ renderer.render(env,camera);
+ renderer.clearDepth(); // البيئة لا تغطي ما فوقها
  renderer.render(scene,camera);
 });
 
