@@ -153,7 +153,7 @@ import * as SparkMod from '@sparkjsdev/spark';
 
 import { AssetManager } from './models.js?v=9';
 import { HandSystem } from './hands.js?v=9';
-import { InteractionManager, createArabicTextPanel } from './interactions.js?v=9';
+import { InteractionManager, createArabicTextPanel as makePanel } from './interactions.js?v=9';
 import { TornCloth, FlyingPapers, PetalSystem } from './physics.js?v=9';
 import {
   StormEnvironment,
@@ -188,10 +188,10 @@ const MOTIVATION_VOLUME = 0.54;
 const SPZ_ROTATION_X = { spring: 0, mosque: Math.PI };
 
 // تم تخفيض المشهد 4 بـ 4 ثوانٍ (33 -> 29) بناءً على طلبك!
-const SCENE1_WAIT_SEC = 33.0;
-const SCENE2_DURATION_SEC = 23.0;
+const SCENE1_WAIT_SEC = 31.0;
+const SCENE2_DURATION_SEC = 21.0;
 const SCENE3_WAIT_SEC = 33.0;
-const SCENE4_DURATION_SEC = 29.0;
+const SCENE4_DURATION_SEC = 25.0;
 
 const { SparkRenderer } = SparkMod;
 const canvas = document.querySelector('#view');
@@ -204,6 +204,11 @@ const startVrBtn = document.querySelector('#startVrBtn');
 const startFlatBtn = document.querySelector('#startFlatBtn');
 const say = msg => { statusEl.textContent = msg; };
 
+const createArabicTextPanel = (text, opts) => {
+  const p = makePanel(text, opts);
+  if (!text.includes('العودة')) { p.mesh.visible = false; p.setOpacity = () => {}; }
+  return p;
+};
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
 renderer.setSize(innerWidth, innerHeight, false);
@@ -924,6 +929,7 @@ addEventListener('keydown', e => {
 
 let prevMs = performance.now();
 const headPos = new THREE.Vector3(), headQuat = new THREE.Quaternion();
+interactions.showHint = () => {};
 const cinema = createCinema(scene, renderer);
 renderer.setAnimationLoop(nowMs => {
   const dt = Math.min((nowMs - prevMs) / 1000, 0.08); prevMs = nowMs; const nowSec = nowMs * 0.001;
@@ -940,7 +946,7 @@ renderer.setAnimationLoop(nowMs => {
     updateTransition(dt, nowSec, headPos);
     tunePerformance(dt * 1000, nowMs);
   }
-  if (started) cinema.update(dt, currentSceneId, headPos);
+  if (started) cinema.update(dt, currentSceneId, headPos, hands.getHandPositions());
   renderer.render(scene, camera);
 });
 
