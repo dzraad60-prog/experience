@@ -148,7 +148,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createCinema } from './cinema.js';
+import { createStory } from './story.js';
 import * as SparkMod from '@sparkjsdev/spark';
 
 import { AssetManager } from './models.js?v=9';
@@ -930,7 +930,7 @@ addEventListener('keydown', e => {
 let prevMs = performance.now();
 const headPos = new THREE.Vector3(), headQuat = new THREE.Quaternion();
 interactions.showHint = () => {};
-const cinema = createCinema(scene, renderer);
+const story = createStory(scene);
 renderer.setAnimationLoop(nowMs => {
   const dt = Math.min((nowMs - prevMs) / 1000, 0.08); prevMs = nowMs; const nowSec = nowMs * 0.001;
   const inXR = renderer.xr.isPresenting; if (spark) spark.preUpdate = !inXR;
@@ -946,7 +946,7 @@ renderer.setAnimationLoop(nowMs => {
     updateTransition(dt, nowSec, headPos);
     tunePerformance(dt * 1000, nowMs);
   }
-  if (started) cinema.update(dt, currentSceneId, headPos, hands.getHandPositions());
+  if (started) story.update(dt, currentSceneId, headPos, hands.getHandPositions());
   renderer.render(scene, camera);
 });
 
