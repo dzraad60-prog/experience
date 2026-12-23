@@ -165,7 +165,6 @@ import {
   ParticleBurst,
   ButterflySystem,
   ShrinkingRoom,
-  FloatingClocks,
   ShreddedPhoto,
   CathedralOfLight,
   createSoftVolumetricShaft,
@@ -186,14 +185,13 @@ const MOTIVATION_VOLUME = 0.52;
 
 const SPZ_ROTATION_X = { spring: 0, mosque: Math.PI };
 
-// تم الخصم كما طلبت بالضبط: مشهد 1 (-2s), مشهد 2 (-2s), مشهد 4 (-3s)
-const SCENE1_WAIT_SEC = 31.0;
-const SCENE2_DURATION_SEC = 21.0;
+const SCENE1_WAIT_SEC = 31.0;    // خصم ثانيتين من 33s
+const SCENE2_DURATION_SEC = 21.0; // خصم ثانيتين من 23s
 const SCENE3_WAIT_SEC = 33.0;
-const SCENE4_DURATION_SEC = 26.0;
+const SCENE4_DURATION_SEC = 26.0; // خصم 3 ثوانٍ من 29s
 
 // ===========================================================================
-// محرك مؤثرات صوتية درامية واقعية (Web Audio — بدون أي ملفات خارجية)
+// مؤثرات صوتية درامية (Web Audio — بدون أي ملفات خارجية)
 // ===========================================================================
 class DramaSFX {
   constructor() { this.ctx = null; this.master = null; this.ready = false; }
@@ -225,11 +223,11 @@ class DramaSFX {
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(0.28);
     const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(2400, now); bp.Q.value = 1.6;
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.42, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     src.connect(bp); bp.connect(g); g.connect(this.master); src.start(now);
-    const buzz = this.ctx.createOscillator(); buzz.type = 'sawtooth'; buzz.frequency.setValueAtTime(120, now);
-    const bg = this.ctx.createGain(); bg.gain.setValueAtTime(0.18, now); bg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-    buzz.connect(bg); bg.connect(this.master); buzz.start(now); buzz.stop(now + 0.48);
+    const buzz = this.ctx.createOscillator(); buzz.type = 'sawtooth'; buzz.frequency.setValueAtTime(115, now);
+    const bg = this.ctx.createGain(); bg.gain.setValueAtTime(0.16, now); bg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    buzz.connect(bg); bg.connect(this.master); buzz.start(now); buzz.stop(now + 0.45);
   }
   glassShatter() {
     if (!this._ensure()) return;
@@ -237,73 +235,24 @@ class DramaSFX {
     for (let i = 0; i < 6; i++) {
       const t = now + i * 0.032 + Math.random() * 0.025;
       const o = this.ctx.createOscillator(); o.type = 'triangle';
-      o.frequency.setValueAtTime(2800 + Math.random() * 3400, t);
+      o.frequency.setValueAtTime(2800 + Math.random() * 3200, t);
       o.frequency.exponentialRampToValueAtTime(900 + Math.random() * 700, t + 0.14);
-      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
       o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.18);
     }
     const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(0.32);
     const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200;
-    const ng = this.ctx.createGain(); ng.gain.setValueAtTime(0.28, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    const ng = this.ctx.createGain(); ng.gain.setValueAtTime(0.24, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
     src.connect(hp); hp.connect(ng); ng.connect(this.master); src.start(now);
-  }
-  carPassBy() {
-    if (!this._ensure()) return;
-    const now = this.ctx.currentTime;
-    const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
-    if (panner) {
-      panner.pan.setValueAtTime(-0.95, now);
-      panner.pan.linearRampToValueAtTime(0.95, now + 3.2);
-      panner.connect(this.master);
-    }
-    const out = panner || this.master;
-    const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(3.4);
-    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(900, now);
-    bp.frequency.exponentialRampToValueAtTime(1400, now + 1.45);
-    bp.frequency.exponentialRampToValueAtTime(340, now + 3.2);
-    bp.Q.value = 0.85;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.42, now + 1.4);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 3.3);
-    src.connect(bp); bp.connect(g); g.connect(out); src.start(now);
-
-    const eng = this.ctx.createOscillator(); eng.type = 'sawtooth';
-    eng.frequency.setValueAtTime(125, now);
-    eng.frequency.linearRampToValueAtTime(118, now + 1.4);
-    eng.frequency.exponentialRampToValueAtTime(66, now + 3.2);
-    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
-    const eg = this.ctx.createGain();
-    eg.gain.setValueAtTime(0.001, now);
-    eg.gain.linearRampToValueAtTime(0.16, now + 1.35);
-    eg.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
-    eng.connect(lp); lp.connect(eg); eg.connect(out); eng.start(now); eng.stop(now + 3.3);
-  }
-  distantSiren() {
-    if (!this._ensure()) return;
-    const now = this.ctx.currentTime;
-    const o = this.ctx.createOscillator(); o.type = 'triangle';
-    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 950;
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.055, now + 1.4);
-    g.gain.linearRampToValueAtTime(0.001, now + 4.4);
-    for (let i = 0; i < 4; i++) {
-      o.frequency.setValueAtTime(610, now + i * 1.05);
-      o.frequency.linearRampToValueAtTime(840, now + i * 1.05 + 0.52);
-      o.frequency.linearRampToValueAtTime(610, now + i * 1.05 + 1.02);
-    }
-    o.connect(lp); lp.connect(g); g.connect(this.master); o.start(now); o.stop(now + 4.5);
   }
   windGust(sec = 2.6, vol = 0.28) {
     if (!this._ensure()) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(sec + 0.2);
     const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(220, now);
-    bp.frequency.exponentialRampToValueAtTime(620, now + sec * 0.4);
-    bp.frequency.exponentialRampToValueAtTime(180, now + sec);
+    bp.frequency.setValueAtTime(210, now);
+    bp.frequency.exponentialRampToValueAtTime(590, now + sec * 0.4);
+    bp.frequency.exponentialRampToValueAtTime(175, now + sec);
     bp.Q.value = 1.4;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
@@ -358,7 +307,7 @@ class DramaSFX {
       const t = now + i * 0.09;
       const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(0.08);
       const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
-      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.15, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
       src.connect(lp); lp.connect(g); g.connect(this.master); src.start(t);
     }
   }
@@ -367,7 +316,7 @@ class DramaSFX {
     const now = this.ctx.currentTime;
     const o = this.ctx.createOscillator(); o.type = 'triangle';
     o.frequency.setValueAtTime(340, now); o.frequency.exponentialRampToValueAtTime(110, now + 0.16);
-    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.16, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
     o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 0.22);
   }
 }
@@ -405,9 +354,7 @@ async function expandPictureList(existingList = [], prefix = 'frame', maxIndex =
   };
   for (const u of existingList) add(u);
 
-  // Extract directory and naming style from existing manifest items
-  let dir = './pictures/';
-  let sep = '';
+  let dir = './pictures/', sep = '';
   if (existingList.length > 0) {
     const first = String(existingList[0]).split('?')[0];
     const slash = first.lastIndexOf('/');
@@ -417,7 +364,6 @@ async function expandPictureList(existingList = [], prefix = 'frame', maxIndex =
     else if (fname.includes('-')) sep = '-';
   }
 
-  // Probe missing numbered files (frame4..frame12, memory4..memory12, etc.)
   const presentNums = new Set();
   for (const u of result) {
     const m = String(u).match(new RegExp(`${prefix}[_-]?(\\d+)`, 'i'));
@@ -431,9 +377,7 @@ async function expandPictureList(existingList = [], prefix = 'frame', maxIndex =
     jobs.push((async () => {
       for (const ext of exts) {
         const candidate = `${dir}${prefix}${sep}${n}.${ext}`;
-        if (await urlIsRealImage(candidate)) {
-          return { n, url: candidate };
-        }
+        if (await urlIsRealImage(candidate)) return { n, url: candidate };
       }
       return null;
     })());
@@ -441,7 +385,6 @@ async function expandPictureList(existingList = [], prefix = 'frame', maxIndex =
   const found = (await Promise.all(jobs)).filter(Boolean).sort((a, b) => a.n - b.n);
   for (const item of found) add(item.url);
 
-  // Sort numerically when filenames contain indices
   result.sort((a, b) => {
     const ma = String(a).match(/(\d+)\.[a-z0-9]+(\?.*)?$/i);
     const mb = String(b).match(/(\d+)\.[a-z0-9]+(\?.*)?$/i);
@@ -452,55 +395,122 @@ async function expandPictureList(existingList = [], prefix = 'frame', maxIndex =
 }
 
 // ===========================================================================
-// عناصر فيزيائية ثلاثية الأبعاد للأحداث الدرامية (بدون دوائر مضيئة مزعجة!)
+// ساعات جدارية صلبة بدون أي ڨليتش (معتمة تماماً + مثبّتة على الجدران بدون اختراق!)
 // ===========================================================================
-
-// 1) سيارة سيدان حقيقية ثلاثية الأبعاد تعبر الزقاق المبلل
-function createPassingCar() {
+function createWallMountedClocks() {
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f141b, roughness: 0.25, metalness: 0.78 });
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e2c3c, roughness: 0.12, metalness: 0.92 });
-  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.9 });
-  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
-  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1e28 });
 
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.56, 1.72), bodyMat); chassis.position.y = 0.56;
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.52, 1.48), glassMat); cabin.position.set(-0.22, 1.05, 0);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 1.46), bodyMat); roof.position.set(-0.22, 1.32, 0);
-  group.add(chassis, cabin, roof);
+  // رسم ميناء ساعة قديم حادّ بدقة 512x512
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createRadialGradient(256, 256, 28, 256, 256, 250);
+  bg.addColorStop(0, '#efeae0');
+  bg.addColorStop(0.76, '#d6cebc');
+  bg.addColorStop(1, '#9c937d');
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(256, 256, 250, 0, Math.PI * 2); ctx.fill();
 
-  const wGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14).rotateX(Math.PI / 2);
-  for (const [wx, wz] of [[1.32, 0.86], [1.32, -0.86], [-1.32, 0.86], [-1.32, -0.86]]) {
-    const w = new THREE.Mesh(wGeo, tireMat); w.position.set(wx, 0.32, wz); group.add(w);
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    const isH = i % 5 === 0;
+    ctx.strokeStyle = isH ? '#181614' : '#4a443b';
+    ctx.lineWidth = isH ? 8 : 3;
+    ctx.beginPath();
+    ctx.moveTo(256 + Math.cos(a) * (isH ? 186 : 206), 256 + Math.sin(a) * (isH ? 186 : 206));
+    ctx.lineTo(256 + Math.cos(a) * 228, 256 + Math.sin(a) * 228);
+    ctx.stroke();
   }
-  const hGeo = new THREE.BoxGeometry(0.08, 0.14, 0.32);
-  const hL = new THREE.Mesh(hGeo, headMat); hL.position.set(2.06, 0.62, 0.58);
-  const hR = new THREE.Mesh(hGeo, headMat); hR.position.set(2.06, 0.62, -0.58);
-  const tL = new THREE.Mesh(hGeo, tailMat); tL.position.set(-2.06, 0.64, 0.58);
-  const tR = new THREE.Mesh(hGeo, tailMat); tR.position.set(-2.06, 0.64, -0.58);
-  group.add(hL, hR, tL, tR);
+  const nums = ['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'];
+  ctx.fillStyle = '#181614'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = 'bold 34px Georgia, serif';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.fillText(nums[i], 256 + Math.cos(a) * 148, 256 + Math.sin(a) * 148);
+  }
+  const faceTex = new THREE.CanvasTexture(c);
+  faceTex.colorSpace = THREE.SRGBColorSpace;
+  faceTex.anisotropy = 4;
 
-  // Sharp forward headlight cones illuminating the rain ahead of the car
-  const beamGeo = new THREE.ConeGeometry(1.65, 6.8, 18, 1, true);
-  beamGeo.rotateZ(Math.PI / 2);
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffecc2, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.set(5.45, 0.56, 0);
-  const beamLight = new THREE.SpotLight(0xffe8ba, 22, 18, 0.55, 0.55);
-  beamLight.position.set(2.1, 0.65, 0); beamLight.target.position.set(9.5, 0.1, 0);
-  const tailLight = new THREE.PointLight(0xff2028, 3.8, 5.5); tailLight.position.set(-2.4, 0.7, 0);
-  group.add(beam, beamLight, beamLight.target, tailLight);
+  // ALL OPAQUE (transparent: false) — ZERO sorting glitch, ZERO flicker!
+  const caseMat = new THREE.MeshStandardMaterial({ color: 0x26211c, metalness: 0.85, roughness: 0.36, transparent: false, depthWrite: true });
+  const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.6, metalness: 0.04, transparent: false, depthWrite: true });
+  const handMat = new THREE.MeshStandardMaterial({ color: 0x12100e, metalness: 0.72, roughness: 0.3, transparent: false, depthWrite: true });
+  const secMat = new THREE.MeshStandardMaterial({ color: 0x9c1e1e, metalness: 0.25, roughness: 0.35, transparent: false, depthWrite: true });
 
-  group.visible = false;
+  const caseGeo = new THREE.CylinderGeometry(0.46, 0.48, 0.08, 36).rotateX(Math.PI / 2);
+  const rimGeo = new THREE.TorusGeometry(0.465, 0.032, 12, 36);
+  const faceGeo = new THREE.CircleGeometry(0.445, 36);
+  const capGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.025, 16).rotateX(Math.PI / 2);
+
+  // عقارب مجسّمة BoxGeometry حادة بمفصل في الأسفل + فصل Z هندسي كامل
+  const hourGeo = new THREE.BoxGeometry(0.028, 0.22, 0.012); hourGeo.translate(0, 0.085, 0);
+  const minGeo  = new THREE.BoxGeometry(0.020, 0.32, 0.012); minGeo.translate(0, 0.13, 0);
+  const secGeo  = new THREE.BoxGeometry(0.010, 0.36, 0.010); secGeo.translate(0, 0.145, 0);
+
+  const buildClock = (scale, initH, initM, initS) => {
+    const root = new THREE.Group();
+    const casing = new THREE.Mesh(caseGeo, caseMat); casing.position.z = 0.00;
+    const face = new THREE.Mesh(faceGeo, faceMat);   face.position.z = 0.044;
+    const rim = new THREE.Mesh(rimGeo, caseMat);     rim.position.z = 0.048;
+
+    const hourPivot = new THREE.Group(); hourPivot.position.z = 0.064;
+    hourPivot.add(new THREE.Mesh(hourGeo, handMat));
+
+    const minPivot = new THREE.Group(); minPivot.position.z = 0.082;
+    minPivot.add(new THREE.Mesh(minGeo, handMat));
+
+    const secPivot = new THREE.Group(); secPivot.position.z = 0.098;
+    secPivot.add(new THREE.Mesh(secGeo, secMat));
+
+    const cap = new THREE.Mesh(capGeo, caseMat); cap.position.z = 0.106;
+
+    root.add(casing, face, rim, hourPivot, minPivot, secPivot, cap);
+    root.scale.setScalar(scale);
+    return { root, hourPivot, minPivot, secPivot, h: initH, m: initM, s: initS };
+  };
+
+  // ساعة أمامية مهيبة فوق الإطارات + ساعتان جانبيتان على الجدارين تتحركان مع انغلاق الغرفة
+  const frontClock = buildClock(1.55, 1.2, 2.8, 0.4);
+  const leftClock  = buildClock(0.95, 3.4, 1.1, 2.1);
+  const rightClock = buildClock(0.95, 5.0, 4.3, 4.7);
+  leftClock.root.rotation.y = Math.PI / 2;
+  rightClock.root.rotation.y = -Math.PI / 2;
+
+  group.add(frontClock.root, leftClock.root, rightClock.root);
+  const items = [frontClock, leftClock, rightClock];
+
   return {
     group,
+    items,
+    // تحريك الساعات مع نفس نصف قطر الجدار بالضبط حتى لا تخترقه أبداً!
+    syncToWalls(radius, joltOffsetX = 0, joltOffsetY = 0) {
+      const r = Math.max(1.62, radius);
+      group.position.set(joltOffsetX, joltOffsetY, 0);
+      frontClock.root.position.set(0, 2.52, -r + 0.06);
+      leftClock.root.position.set(-r + 0.06, 2.18, -0.35);
+      rightClock.root.position.set(r - 0.06, 2.18, -0.35);
+    },
+    stepHands(dt, speedMul) {
+      for (const it of items) {
+        it.s -= dt * speedMul * 1.45;
+        it.m -= dt * speedMul * 0.24;
+        it.h -= dt * speedMul * 0.032;
+        it.secPivot.rotation.z = it.s;
+        it.minPivot.rotation.z = it.m;
+        it.hourPivot.rotation.z = it.h;
+      }
+    },
+    setVisible(v) { group.visible = !!v; },
     dispose() {
-      group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-      bodyMat.dispose(); glassMat.dispose(); tireMat.dispose(); headMat.dispose(); tailMat.dispose(); beamMat.dispose();
+      caseGeo.dispose(); rimGeo.dispose(); faceGeo.dispose(); capGeo.dispose();
+      hourGeo.dispose(); minGeo.dispose(); secGeo.dispose();
+      caseMat.dispose(); faceMat.dispose(); handMat.dispose(); secMat.dispose();
+      faceTex.dispose();
     },
   };
 }
 
-// 2) سرب طيور ثلاثية الأبعاد بأجنحة تخفق فعلياً (للربيع والمشهد الأخير)
+// سرب طيور ثلاثية الأبعاد بأجنحة تخفق فعلياً (للربيع والمشهد الأخير)
 function createBirdFlock({ count = 16, color = 0x181c22, wingSpan = 0.42 } = {}) {
   const group = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide });
@@ -537,7 +547,6 @@ function createBirdFlock({ count = 16, color = 0x181c22, wingSpan = 0.42 } = {})
   group.visible = false;
   return {
     group,
-    birds,
     updateFormation(time, center, lookTarget = null, panic = 0) {
       group.visible = true;
       for (const b of birds) {
@@ -555,7 +564,7 @@ function createBirdFlock({ count = 16, color = 0x181c22, wingSpan = 0.42 } = {})
   };
 }
 
-// 3) حطام فيزيائي ثلاثي الأبعاد مع جاذبية وارتداد على الأرضية (شظايا الزجاج / الخرسانة / حلقات السلسلة)
+// حطام فيزيائي ثلاثي الأبعاد مع جاذبية وارتداد على الأرضية
 function createDebrisPhysics({ count = 48, color = 0x555a62, metalness = 0.2, roughness = 0.82, size = 0.08, shape = 'chunk' } = {}) {
   const geo = shape === 'ring'
     ? new THREE.TorusGeometry(size * 0.65, size * 0.2, 6, 12)
@@ -615,7 +624,7 @@ function createDebrisPhysics({ count = 48, color = 0x555a62, metalness = 0.2, ro
   };
 }
 
-// 4) أعمدة قاعة حجرية ضخمة للمشهد 4 (تُعطي مهابة سينمائية بدلاً من فراغ أسود)
+// أعمدة قاعة حجرية مهيبة للمشهد 4
 function createSanctuaryColonnade() {
   const group = new THREE.Group();
   const stoneMat = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.78, metalness: 0.14 });
@@ -641,7 +650,7 @@ function createSanctuaryColonnade() {
   };
 }
 
-// 5) بابان خشبيان ثقيلان بإطار نحاسي يُفتحان فعلياً للداخل في المشهد 5
+// بابان خشبيان ثقيلان بإطار نحاسي يُفتحان فعلياً في المشهد 5
 function createSanctuaryDoors() {
   const group = new THREE.Group();
   group.position.set(0, 0, -3.45);
@@ -826,7 +835,7 @@ function makeContactShadow(radius = 0.72) {
 }
 
 // ===========================================================================
-// SCENE 1: العاصفة (31s — سيارة عابرة + دورية شرطة + انقطاع كهرباء + انفجار اللمبة + شعلة + تحطيم شظايا)
+// SCENE 1: العاصفة (31s — صراع نفسي إنساني خام: انقطاع كهرباء + رياح عاتية + اقتراب الصديق + انفجار اللمبة + نبض قلب + تحطم العلبة)
 // ===========================================================================
 async function enterScene1() {
   clearActiveScene(); currentSceneId = 1; updateHudHighlight(1); say('المشهد 1: العاصفة…');
@@ -837,22 +846,10 @@ async function enterScene1() {
   hemiLight.color.set(0x4b6a94); hemiLight.groundColor.set(0x0a0d12); hemiLight.intensity = 0.34;
   keyLight.color.set(0x9abbe8); keyLight.intensity = 0.42;
   rimLight.color.set(0x88b8ef); rimLight.intensity = 1.05;
-  audio.fadeOutAll(0.8); audio.playLoop('storm', './audio/storm.mp3', 0.46, 1.0);
+  audio.fadeOutAll(0.8); audio.playLoop('storm', './audio/storm.mp3', 0.48, 1.0);
 
   const stormEnv = new StormEnvironment(); sceneRoot.add(stormEnv.group); registerDispose(() => stormEnv.dispose());
   const rain = new RainSystem({ count: 1200, radius: 11.5, height: 9.5 }); sceneRoot.add(rain.group); registerDispose(() => rain.dispose());
-
-  // أحداث فيزيائية ملموسة داخل الزقاق
-  const passingCar = createPassingCar(); sceneRoot.add(passingCar.group); registerDispose(() => passingCar.dispose());
-  const sirenRed = new THREE.PointLight(0xff1e2d, 0, 14, 1.4); sirenRed.position.set(-7.5, 1.6, -5.8);
-  const sirenBlue = new THREE.PointLight(0x1f6eff, 0, 14, 1.4); sirenBlue.position.set(-7.5, 1.6, -5.8);
-  sceneRoot.add(sirenRed, sirenBlue);
-
-  const flareBody = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 10).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3b1212, roughness: 0.6 }));
-  const flareLight = new THREE.PointLight(0xff3018, 0, 7.5, 1.3);
-  flareBody.visible = false; flareBody.position.set(-3.2, 0.03, -2.05);
-  sceneRoot.add(flareBody, flareLight);
-  registerDispose(() => { flareBody.geometry.dispose(); flareBody.material.dispose(); });
 
   const lampSparks = createDebrisPhysics({ count: 36, color: 0xffd278, metalness: 0.6, roughness: 0.3, size: 0.022, shape: 'shard' });
   const drugShards = createDebrisPhysics({ count: 44, color: 0xd6d2cc, metalness: 0.2, roughness: 0.45, size: 0.055, shape: 'shard' });
@@ -870,25 +867,28 @@ async function enterScene1() {
   cloth.mesh.position.set(-1.58, 0, -2.55); cloth.mesh.rotation.y = 0.42;
   sceneRoot.add(cloth.mesh); registerDispose(() => cloth.dispose());
 
-  const papers = new FlyingPapers(48); sceneRoot.add(papers.mesh); registerDispose(() => papers.dispose());
-  const heroShadow = makeContactShadow(0.68); heroShadow.mesh.position.set(0, 0.002, -3.3);
+  const papers = new FlyingPapers(52); sceneRoot.add(papers.mesh); registerDispose(() => papers.dispose());
+  const heroShadow = makeContactShadow(0.7); heroShadow.mesh.position.set(0, 0.002, -4.1);
   sceneRoot.add(heroShadow.mesh); registerDispose(() => heroShadow.dispose());
 
-  const friendLight = new THREE.SpotLight(0xc8e0ff, 5.8, 10.0, 0.48, 0.65);
-  friendLight.position.set(0.85, 3.8, -0.45); friendLight.target.position.set(0, 1.15, -2.45);
-  sceneRoot.add(friendLight, friendLight.target);
+  // إضاءة درامية متتبّعة للصديق وسط الظلام والمطر
+  const friendLight = new THREE.SpotLight(0xc8e0ff, 5.8, 11.0, 0.46, 0.65);
+  friendLight.position.set(0.85, 3.8, -0.45); friendLight.target.position.set(0, 1.15, -4.1);
+  const friendRim = new THREE.PointLight(0x6ba6e8, 2.2, 6.0);
+  friendRim.position.set(-0.8, 1.9, -4.9);
+  sceneRoot.add(friendLight, friendLight.target, friendRim);
 
   let friend = null;
   assets.loadVSplatCharacter({ modelUrl: './models/myfriend.vsplat', animUrl: './models/myfriend.fbx', fallbackPose: 'broken', fallbackColor: 0xbac4cf, fallbackEmissive: 0x1e2c3d })
-    .then(ch => { if (currentSceneId !== 1) { ch.dispose(); return; } ch.object.position.set(0, 0.03, -3.3); friend = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
+    .then(ch => { if (currentSceneId !== 1) { ch.dispose(); return; } ch.object.position.set(0, 0.03, -4.1); friend = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
 
-  // سطور قصيرة خاطفة متزامنة مع الأحداث — بدون انتظار!
-  const w1 = createWhisper('لم يبدأ الأمر بالسقوط… بل بصمتٍ لم يسمعه أحد', '#9ac4f5', 2.02, -2.0);
-  const w2 = createWhisper('أنت ما زلت تقف وسط العاصفة', '#ffe2b0', 2.02, -2.0);
+  const w1 = createWhisper('لم أكن أنوي الوصول إلى هنا… كانت مجرد مرّة واحدة', '#9ac4f5', 2.02, -2.0);
+  const w2 = createWhisper('كلّما حاولت التوقف… عادت العاصفة أقوى', '#b8d4ff', 2.02, -2.0);
+  const w3 = createWhisper('لكنك ما زلت تتنفس… لم يفت الأوان بعد', '#ffe2b0', 2.02, -2.0);
 
   const drug = await assets.loadDrugModel('./models/drug.glb');
   if (currentSceneId !== 1) { drug.dispose(); return; }
-  drug.object.position.set(0, 3.2, -1.0); drug.object.visible = false;
+  drug.object.position.set(0, 2.8, -1.0); drug.object.visible = false;
   sceneRoot.add(drug.object); registerDispose(() => drug.dispose());
 
   const drugGlow = new THREE.PointLight(0xff4e4e, 0, 4.2); drugGlow.position.set(0, 1.32, -1.0); sceneRoot.add(drugGlow);
@@ -900,8 +900,8 @@ async function enterScene1() {
   sceneRoot.add(ashBurst.points, goldBurst.points); registerDispose(() => { ashBurst.dispose(); goldBurst.dispose(); });
 
   const windVec = new THREE.Vector3(4.8, 0.35, 1.6);
-  let phase = 'storm', phaseTimer = 0, hintShown = false;
-  const fired = { introPop: false, car: false, siren: false, blackout: false, bolt: false, bulbBreak: false, flare: false, drop: false };
+  let phase = 'storm', phaseTimer = 0, hintShown = false, hbTimer = 0;
+  const fired = { introBolt: false, surge1: false, blackoutBolt: false, bulbBreak: false, breathHold: false };
 
   const triggerTouch = () => {
     if (phase !== 'waiting') return;
@@ -918,78 +918,79 @@ async function enterScene1() {
       sceneRoot.position.set((Math.random() - 0.5) * 0.032 * worldShake, (Math.random() - 0.5) * 0.022 * worldShake, 0);
     } else sceneRoot.position.set(0, 0, 0);
 
-    // 0.6s — شرر كهربائي عند اشتعال مصباح الشارع
-    if (sceneTime >= 0.6 && !fired.introPop) {
-      fired.introPop = true;
-      sfx.electricPop();
-      lampSparks.burst(new THREE.Vector3(1.23, 4.2, -3.45), { speed: 2.2, up: 0.8, countUse: 24, duration: 2.2 });
+    // 1.2s — صاعقة افتتاحية تكشف الصديق في عمق الزقاق + شرار المصباح
+    if (sceneTime >= 1.2 && !fired.introBolt) {
+      fired.introBolt = true;
+      lightning.trigger(); sfx.electricPop();
+      lampSparks.burst(new THREE.Vector3(1.23, 4.2, -3.45), { speed: 2.2, up: 0.8, countUse: 22, duration: 2.2 });
     }
-    // 3.5s -> 7.0s — سيارة سيدان حقيقية تندفع عبر الزقاق المبلل
-    if (sceneTime >= 3.5 && !fired.car) { fired.car = true; sfx.carPassBy(); passingCar.group.visible = true; }
-    if (sceneTime >= 3.5 && sceneTime <= 7.2 && !rain.frozen) {
-      const p = (sceneTime - 3.5) / 3.7;
-      passingCar.group.position.set(THREE.MathUtils.lerp(-14, 15, p), 0, -5.2);
-      worldShake = Math.max(worldShake, Math.sin(p * Math.PI) * 0.25);
-    } else passingCar.group.visible = false;
 
-    // 8.2s -> 13.0s — وميض سيارة شرطة/إسعاف بعيدة
-    if (sceneTime >= 8.2 && !fired.siren) { fired.siren = true; sfx.distantSiren(); }
-    if (sceneTime >= 8.2 && sceneTime <= 13.2 && !rain.frozen) {
-      const env = Math.sin(((sceneTime - 8.2) / 5.0) * Math.PI);
-      const redOn = Math.floor(nowSec * 5.2) % 2 === 0;
-      sirenRed.intensity = redOn ? env * 14 : 0;
-      sirenBlue.intensity = !redOn ? env * 14 : 0;
-    } else { sirenRed.intensity = 0; sirenBlue.intensity = 0; }
-
-    // 13.8s — صاعقة قريبة + انقطاع كهرباء لحظي
-    if (sceneTime >= 13.8 && !fired.bolt) {
-      fired.bolt = true;
-      lightning.trigger();
-      worldShake = 1.0;
-      sfx.electricPop();
+    // 7.5s — هبّة ريح عنيفة تدفع الأوراق نحوك مع اهتزاز القماش والسلسلة
+    if (sceneTime >= 7.5 && !fired.surge1) {
+      fired.surge1 = true;
+      sfx.windGust(3.4, 0.34);
     }
-    if (sceneTime >= 14.0 && sceneTime <= 15.0) stormEnv.setIntensity(0.05);
-    else if (sceneTime < 19.6) stormEnv.setIntensity(1.0);
+    const windSurge = sceneTime >= 7.5 && sceneTime <= 13.0 ? 2.1 : sceneTime >= 26.5 ? 0.25 : 1.0;
 
-    // 15.5s -> 22s — الصديق يتقدم نحو الكشاف وسط ريح شديدة
-    const gustMul = sceneTime >= 15.0 && sceneTime <= 21.0 ? 1.85 : 1.0;
-    const friendZ = THREE.MathUtils.lerp(-3.3, -2.28, THREE.MathUtils.clamp((sceneTime - 15.2) / 6.5, 0, 1));
-    if (friend) friend.object.position.z = friendZ;
-    heroShadow.mesh.position.z = friendZ;
-    friendLight.target.position.set(0, 1.15, friendZ);
+    // 13.8s — صاعقة قريبة وانقطاع كهرباء تام لمدة 1.6 ثانية (يتسارع نبض القلب في الظلام!)
+    if (sceneTime >= 13.8 && !fired.blackoutBolt) {
+      fired.blackoutBolt = true;
+      lightning.trigger(); worldShake = 1.05; sfx.electricPop();
+    }
+    if (sceneTime >= 14.0 && sceneTime <= 15.6) {
+      stormEnv.setIntensity(0.0);
+      friendLight.intensity = 1.2;
+    } else if (sceneTime < 20.4) {
+      stormEnv.setIntensity(sceneTime > 15.6 ? 0.72 : 1.0);
+      friendLight.intensity = 5.8;
+    }
 
-    // 19.6s — انفجار لمبة الشارع بالكامل!
-    if (sceneTime >= 19.6 && !fired.bulbBreak) {
+    // 20.4s — انفجار لمبة الشارع بالكامل! يبقى فقط ضوء القمر الخافت والصراع الداخلي
+    if (sceneTime >= 20.4 && !fired.bulbBreak) {
       fired.bulbBreak = true;
       sfx.glassShatter(); sfx.electricPop();
       lampSparks.burst(new THREE.Vector3(1.23, 4.2, -3.45), { speed: 3.1, up: 1.4, countUse: 36, duration: 2.8 });
-      worldShake = 0.65;
+      worldShake = 0.68;
     }
-    if (sceneTime >= 19.6 && phase === 'storm') stormEnv.setIntensity(0.0);
+    if (sceneTime >= 20.4 && phase === 'storm') {
+      stormEnv.setIntensity(0.0);
+      friendLight.color.lerp(new THREE.Color(0xb8d4f8), dt * 0.8);
+      friendLight.intensity = 4.8;
+    }
 
-    // 22.8s — شعلة طوارئ حمراء تتدحرج عبر الأسفلت نحو الصديق
-    if (sceneTime >= 22.8 && !fired.flare) { fired.flare = true; flareBody.visible = true; sfx.windGust(2.2, 0.25); }
-    if (sceneTime >= 22.8 && !rain.frozen) {
-      const fp = THREE.MathUtils.clamp((sceneTime - 22.8) / 3.2, 0, 1);
-      const fx = THREE.MathUtils.lerp(-3.6, -0.55, 1 - Math.pow(1 - fp, 2));
-      flareBody.position.set(fx, 0.03, -2.05);
-      flareBody.rotation.y += dt * (1 - fp) * 14;
-      flareLight.position.set(fx, 0.28, -2.05);
-      flareLight.intensity = 5.5 + Math.sin(nowSec * 24) * 1.4;
-    } else if (rain.frozen) flareLight.intensity = 0;
+    // الصديق يتقدم تدريجياً من عمق العاصفة (-4.1 -> -2.25)
+    const friendZ = THREE.MathUtils.lerp(-4.1, -2.25, THREE.MathUtils.clamp((sceneTime - 2.5) / 22.0, 0, 1));
+    if (friend) friend.object.position.z = friendZ;
+    heroShadow.mesh.position.z = friendZ;
+    friendLight.target.position.set(0, 1.15, friendZ);
+    friendRim.position.z = friendZ - 0.8;
 
-    // 28.0s — تباطؤ الزمن وصوت سقوط مكتوم قبل ظهور العلبة
-    if (sceneTime >= 28.0 && !fired.drop) { fired.drop = true; sfx.bassFreezeStop(); audio.playHeartbeat(0.65); }
+    // نبض قلب يتسارع درامياً من الثانية 14 حتى لحظة الاختيار
+    if (sceneTime >= 14.0 && phase === 'storm') {
+      hbTimer += dt;
+      const hbGap = THREE.MathUtils.lerp(1.45, 0.72, THREE.MathUtils.clamp((sceneTime - 14.0) / 15.0, 0, 1));
+      if (hbTimer >= hbGap) {
+        hbTimer = 0;
+        audio.playHeartbeat(0.55 + THREE.MathUtils.clamp((sceneTime - 14.0) / 20.0, 0, 0.25));
+      }
+    }
 
-    const gust = (0.85 + 0.6 * Math.sin(nowSec * 0.92) + 0.35 * Math.sin(nowSec * 2.5)) * gustMul;
+    // 27.5s — لحظة سكون ثقيلة قبل سقوط العلبة
+    if (sceneTime >= 27.5 && !fired.breathHold) {
+      fired.breathHold = true;
+      sfx.bassFreezeStop();
+    }
+
+    const gust = (0.85 + 0.6 * Math.sin(nowSec * 0.92) + 0.35 * Math.sin(nowSec * 2.5)) * windSurge;
     windVec.set(4.8 * gust, 0.35 * gust, 1.75 * gust); hands.setChainWind(windVec);
     stormEnv.update(nowSec, dt, rain.frozen); rain.update(dt, nowSec, headPos); lightning.update(dt);
     cloth.update(dt, nowSec, windVec); papers.update(dt, nowSec, windVec, rain.frozen);
     friend?.update(dt); ashBurst.update(dt); goldBurst.update(dt);
     lampSparks.update(dt); drugShards.update(dt);
 
-    updateTimedWhisper(w1, sceneTime, 7.6, 13.4, headPos);
-    updateTimedWhisper(w2, sceneTime, 24.0, 29.8, headPos);
+    updateTimedWhisper(w1, sceneTime, 3.8, 10.0, headPos);
+    updateTimedWhisper(w2, sceneTime, 15.8, 21.8, headPos);
+    updateTimedWhisper(w3, sceneTime, 23.6, 29.5, headPos);
 
     if (phase === 'storm') {
       if (sceneTime >= SCENE1_WAIT_SEC) {
@@ -1056,16 +1057,14 @@ async function enterScene2() {
   sceneRoot.add(springAtmo.group);
   registerDispose(() => springAtmo.dispose());
 
-  // إخفاء العشب العائم فوراً عندما يحمّل ملف spring.spz الحقيقي!
   assets.loadSplat('./models/spring.spz', { rotationX: SPZ_ROTATION_X.spring }).then(env => {
     if (!env || currentSceneId !== 2) return;
     activeEnvSplat = env; env.setOpacity(1);
     meadow.visible = false;
-    if (springAtmo.grass) springAtmo.grass.visible = false; // ZERO floating cones!
+    if (springAtmo.grass) springAtmo.grass.visible = false;
     sceneRoot.add(env.object);
   });
 
-  // سرب طيور ثلاثي الأبعاد حقيقي يطير فوق السماء ويهرب عند الرعد
   const flock = createBirdFlock({ count: 16, color: 0x161b22, wingSpan: 0.46 });
   sceneRoot.add(flock.group); registerDispose(() => flock.dispose());
 
@@ -1075,7 +1074,6 @@ async function enterScene2() {
   const autumnLeaves = new FlyingPapers(24); sceneRoot.add(autumnLeaves.mesh); autumnLeaves.setIntensity(0);
   registerDispose(() => autumnLeaves.dispose());
 
-  // جدار خرساني يبدأ بالهبوط فعلياً من السماء في آخر 2.2 ثانية لينقلك إلى المشهد 3!
   const dropWallGeo = new THREE.BoxGeometry(10, 4.2, 0.28);
   const dropWallMat = new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.9, metalness: 0.1 });
   const dropWall = new THREE.Mesh(dropWallGeo, dropWallMat);
@@ -1083,8 +1081,9 @@ async function enterScene2() {
   sceneRoot.add(dropWall); registerDispose(() => { dropWallGeo.dispose(); dropWallMat.dispose(); });
 
   const w1 = createWhisper('أتذكر طعم الصباح قبل العتمة؟', '#ffe299', 1.92, -1.9);
+  const w2 = createWhisper('الأيام الجميلة لا تضيع فجأة… بل تتلاشى ببطء', '#d4d8e2', 1.92, -1.9);
 
-  const fired = { birds: false, wind2: false, thunder: false, panic: false, wallDrop: false };
+  const fired = { birds: false, wind2: false, thunder: false, wallDrop: false };
   const birdCenter = new THREE.Vector3(), birdLook = new THREE.Vector3();
 
   sceneTriggerFn = () => { if (!trans.active) transitionToScene(3, 'melt', 0x16181e, 0xff9b4a, 0.95, 0.85); };
@@ -1094,7 +1093,6 @@ async function enterScene2() {
     petals.update(dt, nowSec, hands.getHandPositions());
     autumnLeaves.update(dt, nowSec, new THREE.Vector3(sceneTime > 12 ? -5.5 : 4.2, 0.4, 1.8), false);
 
-    // 2.0s -> 11.0s — سرب الطيور يعبر السماء في تشكيل V
     if (sceneTime >= 2.0 && !fired.birds) { fired.birds = true; sfx.birdWingBurst(); }
     if (sceneTime >= 2.0 && sceneTime <= 17.5) {
       const bp = (sceneTime - 2.0) / 10.5;
@@ -1104,21 +1102,19 @@ async function enterScene2() {
       flock.updateFormation(nowSec, birdCenter, birdLook, panic);
     } else flock.group.visible = false;
 
-    // 5.5s -> 10.5s — ظلال غيوم تتحرك فوق الإضاءة الطبيعية
     const cloudPass = sceneTime >= 5.5 && sceneTime <= 11.0 ? Math.sin(((sceneTime - 5.5) / 5.5) * Math.PI) : 0;
     keyLight.intensity = THREE.MathUtils.lerp(1.48, 0.78, cloudPass);
 
-    // 9.5s — موجة رياح وأوراق تعبر حولك
     if (sceneTime >= 9.5 && !fired.wind2) { fired.wind2 = true; sfx.windGust(2.8, 0.24); }
     autumnLeaves.setIntensity(sceneTime >= 9.5 ? Math.min(1, (sceneTime - 9.5) / 1.4) : 0);
 
-    // 13.0s — رعد مفاجئ يشتت الطيور ويبدأ سحب الألوان
     if (sceneTime >= 13.0 && !fired.thunder) {
       fired.thunder = true;
       audio.playThunder(); sfx.birdWingBurst(); sfx.windGust(3.2, 0.34);
     }
 
     updateTimedWhisper(w1, sceneTime, 2.5, 7.6, headPos);
+    updateTimedWhisper(w2, sceneTime, 13.4, 18.0, headPos);
 
     if (sceneTime >= 13.2) {
       const drainP = THREE.MathUtils.clamp((sceneTime - 13.2) / 5.2, 0, 1);
@@ -1130,7 +1126,6 @@ async function enterScene2() {
       butterflies.setOpacity(Math.max(0, 1 - drainP * 1.4));
     }
 
-    // 18.2s — هبوط جدار خرساني فعلي من الأعلى ينهي الربيع بعنف سينمائي
     if (sceneTime >= 18.2) {
       if (!fired.wallDrop) { fired.wallDrop = true; dropWall.visible = true; audio.playHydraulicSlam(); }
       const wp = Math.min(1, (sceneTime - 18.2) / 1.8);
@@ -1143,7 +1138,7 @@ async function enterScene2() {
 }
 
 // ===========================================================================
-// SCENE 3: العمر الضائع (33s — إصلاح Glitch الساعات + كل frame1..12 + ركام وشرار + 5 انقباضات)
+// SCENE 3: العمر الضائع (33s — ساعات جدارية صلبة بدون أي ڨليتش + كل frame1..12 + 5 انقباضات)
 // ===========================================================================
 async function enterScene3() {
   clearActiveScene(); currentSceneId = 3; updateHudHighlight(3); say('المشهد 3: العمر الضائع — جاري تحميل جميع الإطارات…');
@@ -1159,15 +1154,15 @@ async function enterScene3() {
   const room = new ShrinkingRoom({ startRadius: 4.6, minRadius: 1.62, height: 3.6 });
   sceneRoot.add(room.group); registerDispose(() => room.dispose());
 
-  // حطام خرسانة + شرارات تهبط من السقف مع كل ضربة جدار
+  // ساعات جدارية معتمة صلبة (ZERO ڨليتش / ZERO شفافية متعارضة / ZERO اختراق للجدار!)
+  const wallClocks = createWallMountedClocks();
+  wallClocks.syncToWalls(4.6, 0, 0);
+  sceneRoot.add(wallClocks.group); registerDispose(() => wallClocks.dispose());
+
   const rubble = createDebrisPhysics({ count: 52, color: 0x52565c, metalness: 0.08, roughness: 0.95, size: 0.075, shape: 'chunk' });
   const railSparks = createDebrisPhysics({ count: 36, color: 0xffd07a, metalness: 0.8, roughness: 0.25, size: 0.02, shape: 'shard' });
   sceneRoot.add(rubble.mesh, railSparks.mesh);
   registerDispose(() => { rubble.dispose(); railSparks.dispose(); });
-
-  const clocks = new FloatingClocks(6); sceneRoot.add(clocks.group); registerDispose(() => clocks.dispose());
-  // تتبع زاوية الساعات يدوياً لتجنّب Glitch القفز الخلفي عند تغير raceSpeed!
-  const clockState = clocks.items.map(() => ({ h: Math.random() * 6.28, m: Math.random() * 6.28, s: Math.random() * 6.28 }));
 
   const calendars = new FallingCalendarPages(36); sceneRoot.add(calendars.group); registerDispose(() => calendars.dispose());
 
@@ -1181,7 +1176,6 @@ async function enterScene3() {
   const cableGeo = new THREE.CylinderGeometry(0.006, 0.006, 2.8, 5);
   registerDispose(() => { cableGeo.dispose(); cableMat.dispose(); });
 
-  // تحميل كل frame1..frameN وعرضها بتسلسل ديناميكي سريع دون تفويت أي صورة!
   const frameItems = [];
   for (let i = 0; i < allFrameUrls.length; i++) {
     const tex = await assets.loadTextureSafe(allFrameUrls[i], 'frame', `لحظة ${i + 1}`);
@@ -1195,11 +1189,10 @@ async function enterScene3() {
     const cable = new THREE.Mesh(cableGeo, cableMat); cable.position.set(0, 1.72, 0);
     fg.add(new THREE.Mesh(borderGeo, borderMat), picMesh, cable); fg.renderOrder = 22;
 
-    // توزيع متبادل على قوس واضح أمامك
     const lane = i % 3 === 0 ? 0 : (i % 3 === 1 ? -1 : 1);
     const targetX = lane * 0.62;
-    const targetY = 1.48 + (i % 2) * 0.14;
-    const targetZ = -1.32 - (Math.abs(lane) * 0.12);
+    const targetY = 1.44 + (i % 2) * 0.12;
+    const targetZ = -1.24 - (Math.abs(lane) * 0.08);
     fg.position.set(targetX, 3.85, targetZ);
     sceneRoot.add(fg);
     frameItems.push({ group: fg, picMat, borderMat, targetX, targetY, targetZ, dropped: false, phase: i * 1.15 });
@@ -1209,18 +1202,17 @@ async function enterScene3() {
   const familyTex = await assets.loadTextureSafe(baseManifest.family, 'family', 'العائلة');
   if (currentSceneId !== 3) return;
   const familyPhoto = new ShreddedPhoto(familyTex, { width: 1.28, height: 0.96, count: 28 });
-  familyPhoto.group.position.set(0, 1.54, -1.36); familyPhoto.group.visible = false;
+  familyPhoto.group.position.set(0, 1.54, -1.26); familyPhoto.group.visible = false;
   sceneRoot.add(familyPhoto.group); registerDispose(() => familyPhoto.dispose());
 
   const touchLabel = createArabicTextPanel('المس الصورة لتجتمع', { width: 0.72, fontSize: 44, textColor: '#fff8ec', glowColor: '#ffcf8a', showPanel: false, opacity: 0 });
-  touchLabel.mesh.position.set(0, 0.96, -1.16); touchLabel.mesh.renderOrder = 32;
+  touchLabel.mesh.position.set(0, 0.96, -1.12); touchLabel.mesh.renderOrder = 32;
   sceneRoot.add(touchLabel.mesh); registerDispose(() => touchLabel.dispose());
 
   const hitboxOffsets = [];
   for (const dx of [-0.46, 0, 0.46]) for (const dy of [-0.34, 0, 0.34]) hitboxOffsets.push(new THREE.Vector3(dx, dy, 0));
   const _hbPt = new THREE.Vector3();
 
-  // جدول 5 انقباضات هيدروليكية درامية متلاحقة حتى 24.5s
   const slams = [
     { start: 1.0, end: 4.0, from: 4.6, to: 3.9 },
     { start: 5.8, end: 8.8, from: 3.9, to: 3.25 },
@@ -1247,26 +1239,13 @@ async function enterScene3() {
     rubble.update(dt); railSparks.update(dt);
     calendars.update(dt, nowSec);
 
-    // تحديث مستقر ونظيف للساعات (صفر Glitch!)
-    clocks.update(nowSec, headPos, 0);
-    const speedFactor = frozenClocks ? 0 : THREE.MathUtils.lerp(1.0, 9.5, Math.min(1, sceneTime / 23.0));
-    clocks.items.forEach((it, idx) => {
-      const st = clockState[idx];
-      st.s -= dt * speedFactor * 1.4;
-      st.m -= dt * speedFactor * 0.28;
-      st.h -= dt * speedFactor * 0.04;
-      it.secPivot.rotation.z = st.s;
-      it.minPivot.rotation.z = st.m;
-      it.hourPivot.rotation.z = st.h;
-    });
-
     if (phase === 'narrowing') {
       let radius = 4.6, moving = false;
       for (let i = 0; i < slams.length; i++) {
         const s = slams[i];
         if (sceneTime >= s.start) {
           if (slamCount <= i) {
-            slamCount = i + 1; jolt = 0.75 + i * 0.14;
+            slamCount = i + 1; jolt = 0.72 + i * 0.12;
             audio.playHydraulicSlam();
             rubble.burst(new THREE.Vector3((i % 2 === 0 ? -1 : 1) * 1.2, 3.4, -s.to + 0.4), { speed: 1.8, up: 0.4, countUse: 16, duration: 2.6 });
             railSparks.burst(new THREE.Vector3((i % 2 === 0 ? 1 : -1) * 1.4, 3.1, -1.6), { speed: 3.0, up: 0.8, countUse: 16, duration: 1.5 });
@@ -1292,16 +1271,20 @@ async function enterScene3() {
       jolt = Math.max(0, jolt - dt * 1.65);
       const roomAlpha = sceneTime < 1.2 ? (sceneTime / 1.2) * 0.98 : sceneTime > 25.0 ? Math.max(0, 0.98 * (1 - (sceneTime - 25.0) / 4.0)) : 0.98;
       room.setState({ radius, opacity: roomAlpha, time: nowSec, moving, dt, jolt });
+
+      // التصاق تام للساعات الجدارية بحركة الجدار نفسها!
+      wallClocks.syncToWalls(radius, room.group.position.x, room.group.position.y);
+      wallClocks.setVisible(sceneTime > 0.6 && sceneTime < 25.0);
+      const speedMul = frozenClocks ? 0 : THREE.MathUtils.lerp(1.0, 9.0, Math.min(1, sceneTime / 23.0));
+      wallClocks.stepHands(dt, speedMul);
+
       calendars.setOpacity(sceneTime > 1.5 && sceneTime < 25.5 ? Math.min(1, (sceneTime - 1.5) / 1.2) : Math.max(0, 1 - (sceneTime - 25.5) / 2.2));
 
-      const clockAlpha = THREE.MathUtils.clamp(sceneTime / 1.6, 0, 1) * (sceneTime > 25.5 ? Math.max(0, 1 - (sceneTime - 25.5) / 3.0) : 1);
-      clocks.setOpacity(clockAlpha);
       tickTimer += dt;
-      if (!frozenClocks && tickTimer >= THREE.MathUtils.lerp(0.55, 0.14, THREE.MathUtils.clamp(sceneTime / 23, 0, 1))) {
-        tickTimer = 0; audio.playClockTick(0.28 * clockAlpha);
+      if (!frozenClocks && sceneTime < 25.0 && tickTimer >= THREE.MathUtils.lerp(0.55, 0.14, THREE.MathUtils.clamp(sceneTime / 23, 0, 1))) {
+        tickTimer = 0; audio.playClockTick(0.28);
       }
 
-      // جدولة ديناميكية تضمن عرض كل frame1..frameN بدون حذف أي صورة!
       const nF = Math.max(1, frameItems.length);
       const fStartAll = 1.6, fEndAll = 24.2;
       const fStep = (fEndAll - fStartAll) / nF;
@@ -1316,7 +1299,7 @@ async function enterScene3() {
           const dropP = Math.min(1, (sceneTime - tIn) / 0.55);
           const eased = 1 - Math.pow(1 - dropP, 3);
           const liftOut = sceneTime > tOut ? (sceneTime - tOut) / 0.8 : 0;
-          f.group.position.x = f.targetX + Math.sin(nowSec * 1.8 + f.phase) * 0.04;
+          f.group.position.x = f.targetX + Math.sin(nowSec * 1.8 + f.phase) * 0.035;
           f.group.position.y = THREE.MathUtils.lerp(3.85, f.targetY, eased) + liftOut * 1.6;
           f.group.position.z = f.targetZ;
           const op = sceneTime < tOut ? Math.min(0.98, (sceneTime - tIn) / 0.35) : Math.max(0, 1 - liftOut);
@@ -1331,7 +1314,7 @@ async function enterScene3() {
       if (sceneTime >= SCENE3_WAIT_SEC) { phase = 'waiting'; phaseTimer = 0; familyPhoto.group.visible = true; say('المشهد 3: المس أي جزء من الصورة.'); }
     } else if (phase === 'waiting') {
       phaseTimer += dt; room.setState({ radius: 1.62, opacity: 0, time: nowSec, moving: false, dt, jolt: 0 });
-      clocks.setOpacity(0); calendars.setOpacity(0); cableMat.opacity = 0;
+      wallClocks.setVisible(false); calendars.setOpacity(0); cableMat.opacity = 0;
       frameItems.forEach(f => { f.picMat.opacity = Math.max(0, f.picMat.opacity - dt * 1.6); f.borderMat.opacity = f.picMat.opacity; });
       familyPhoto.update(dt, nowSec); touchLabel.setOpacity(Math.min(1, phaseTimer * 1.8)); touchLabel.lookAtFlat(headPos);
 
@@ -1342,7 +1325,7 @@ async function enterScene3() {
         if (touch.hit) { if (touch.pointer?.index >= 0) hands.pulseHaptic(touch.pointer.index, 0.38, 100); hitPhoto = true; break; }
       }
       if (hitPhoto) triggerFamilyTouch();
-      else if (!hintShown && phaseTimer >= 30.0) { hintShown = true; interactions.showHint('المس أي قطعة من الصورة أمامك لتجتمع كاملة.', new THREE.Vector3(0, 0.78, -1.16)); }
+      else if (!hintShown && phaseTimer >= 30.0) { hintShown = true; interactions.showHint('المس أي قطعة من الصورة أمامك لتجتمع كاملة.', new THREE.Vector3(0, 0.78, -1.12)); }
     } else if (phase === 'assembling') {
       phaseTimer += dt; familyPhoto.update(dt, nowSec); heartbeatTimer += dt;
       if (heartbeatTimer >= 1.3 && phaseTimer < 4.0) { heartbeatTimer = 0; audio.playHeartbeat(0.62); }
@@ -1402,7 +1385,6 @@ async function enterScene4() {
   if (currentSceneId !== 4) return;
   say(`المشهد 4: تم العثور على ${allMemoryUrls.length} ذكرى.`);
 
-  // جدولة ديناميكية تضمن عرض memory1..memoryN كلها بالكامل قبل الثانية 26!
   const nM = Math.max(1, allMemoryUrls.length);
   const mStartAll = 1.0, mSpan = SCENE4_DURATION_SEC - 5.2;
   const mStep = nM === 1 ? 0 : mSpan / nM;
@@ -1489,7 +1471,7 @@ async function enterScene4() {
 }
 
 // ===========================================================================
-// SCENE 5: الباب المفتوح (بابان خشبيان يفتحان فعلياً + حلقات حديد متطايرة + سرب حمام أبيض!)
+// SCENE 5: الباب المفتوح (بابان خشبيان يفتحان فعلياً + حلقات حديد متطايرة + سرب حمام أبيض)
 // ===========================================================================
 async function enterScene5() {
   clearActiveScene(); currentSceneId = 5; updateHudHighlight(5); say('المشهد 5: الباب المفتوح…');
@@ -1506,7 +1488,6 @@ async function enterScene5() {
   const portal = createLightPortal(); sceneRoot.add(portal.group); registerDispose(() => portal.dispose());
   const mosqueAtmo = createMosqueAtmosphere(); sceneRoot.add(mosqueAtmo.group); registerDispose(() => mosqueAtmo.dispose());
 
-  // حطام حلقات السلسلة الحديدية المتطايرة عند تحطم القيد
   const chainLinks = createDebrisPhysics({ count: 32, color: 0x3d4148, metalness: 0.9, roughness: 0.3, size: 0.055, shape: 'ring' });
   const doves = createBirdFlock({ count: 14, color: 0xf8f6f0, wingSpan: 0.42 });
   sceneRoot.add(chainLinks.mesh, doves.group);
@@ -1605,7 +1586,6 @@ async function enterScene5() {
       else if (!hintShown && waitingTimer >= 30.0) { hintShown = true; interactions.showHint('اقترب وأمسك المصحف بإصبعيك… ما من شيء يجبرك.', new THREE.Vector3(0, 0.8, -0.95)); }
     } else if (phase === 'grabbed') {
       grabbedTimer += dt; portal.setState(1.2, Math.max(0.06, 0.22 - grabbedTimer * 0.02));
-      // سرب الحمام الأبيض ينطلق من البوابة نحو السماء عند كسر السلسلة
       if (grabbedTimer < 9.5) {
         const dp = grabbedTimer / 8.5;
         doveOrigin.set(Math.sin(dp * 3.0) * 1.4, THREE.MathUtils.lerp(1.5, 8.2, dp), THREE.MathUtils.lerp(-3.4, -14.0, dp));
