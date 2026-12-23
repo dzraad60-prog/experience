@@ -1,155 +1,75 @@
-
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>من العاصفة إلى النور — تجربة تعافٍ سينمائية غامرة</title>
+<title>من العاصفة إلى النور — تجربة تعافٍ غامرة</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Amiri:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
   html, body {
     margin: 0; width: 100%; height: 100%; overflow: hidden;
-    background: #020408; color: #f4f8fc;
+    background: #020408; color: #f2f7fc;
     font-family: "Cairo", "Tajawal", "Noto Sans Arabic", system-ui, sans-serif;
   }
-  canvas#view {
-    display: block; width: 100%; height: 100%; touch-action: none;
-    transition: filter 1.8s cubic-bezier(0.22, 1, 0.36, 1);
-  }
+  canvas#view { display: block; width: 100%; height: 100%; touch-action: none; }
 
-  /* Cinematic flat-screen overlays (auto-hidden inside WebXR VR) */
-  #cinemaOverlay {
-    position: fixed; inset: 0; z-index: 6; pointer-events: none;
-    opacity: 0; transition: opacity 1.1s ease;
-  }
-  #cinemaOverlay.active { opacity: 1; }
-  #cinemaOverlay.vr-off { display: none; }
-
-  .letterbox {
-    position: fixed; left: 0; right: 0; height: clamp(22px, 5.2vh, 52px);
-    background: linear-gradient(to bottom, #000000 0%, rgba(0,0,0,0.88) 70%, rgba(0,0,0,0) 100%);
-    pointer-events: none; z-index: 7;
-  }
-  .letterbox.bottom {
-    top: auto; bottom: 0;
-    background: linear-gradient(to top, #000000 0%, rgba(0,0,0,0.88) 70%, rgba(0,0,0,0) 100%);
-  }
-
-  #filmVignette {
-    position: fixed; inset: 0; pointer-events: none; z-index: 6;
-    background: radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 42%, rgba(2,5,12,0.52) 78%, rgba(0,0,0,0.86) 100%);
-    transition: background 1.4s ease;
-  }
-
-  #filmGrain {
-    position: fixed; inset: -15%; width: 130%; height: 130%;
-    pointer-events: none; z-index: 8; opacity: 0.055;
-    mix-blend-mode: screen;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-    animation: grainShift 0.55s steps(4) infinite;
-  }
-  @keyframes grainShift {
-    0% { transform: translate(0, 0); }
-    25% { transform: translate(-2%, 1.5%); }
-    50% { transform: translate(1.8%, -2%); }
-    75% { transform: translate(-1.2%, -1.6%); }
-    100% { transform: translate(1.5%, 1.2%); }
-  }
-
-  /* Film-Festival Opening Card */
   #overlay {
     position: fixed; inset: 0; z-index: 20;
     display: flex; align-items: center; justify-content: center; padding: 20px;
-    background:
-      radial-gradient(circle at 50% 24%, rgba(255, 198, 118, 0.12), transparent 44%),
-      radial-gradient(circle at 50% 58%, rgba(16, 36, 56, 0.85), rgba(2, 4, 8, 0.99));
-    backdrop-filter: blur(18px);
-    transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    background: radial-gradient(circle at 50% 35%, rgba(16, 26, 38, 0.94), rgba(2, 4, 8, 0.99));
+    backdrop-filter: blur(12px); transition: opacity 0.55s ease;
   }
   #overlay.hidden { opacity: 0; pointer-events: none; }
   .card {
-    width: min(590px, 100%); padding: 34px 30px; border-radius: 24px;
-    border: 1px solid rgba(255, 214, 140, 0.28);
-    background: linear-gradient(165deg, rgba(10, 16, 26, 0.92), rgba(4, 8, 14, 0.96));
-    box-shadow: 0 36px 100px rgba(0, 0, 0, 0.78), inset 0 1px 0 rgba(255, 232, 180, 0.15);
-    text-align: center; position: relative; overflow: hidden;
+    width: min(560px, 100%); padding: 28px 26px; border-radius: 20px;
+    border: 1px solid rgba(124, 240, 216, 0.34); background: rgba(7, 12, 20, 0.94);
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7); text-align: center;
   }
-  .card::before {
-    content: ""; position: absolute; inset: -2px;
-    background: linear-gradient(120deg, transparent 20%, rgba(255, 214, 130, 0.14) 50%, transparent 80%);
-    animation: cardShimmer 7s ease-in-out infinite;
-    pointer-events: none;
-  }
-  @keyframes cardShimmer {
-    0%, 100% { transform: translateX(-60%); opacity: 0; }
-    50% { transform: translateX(60%); opacity: 1; }
-  }
-  .kicker {
-    display: inline-block; margin-bottom: 10px;
-    font-size: 11px; letter-spacing: 0.16em; font-weight: 700;
-    color: rgba(255, 218, 152, 0.85);
-    padding: 4px 12px; border-radius: 999px;
-    border: 1px solid rgba(255, 218, 152, 0.28);
-    background: rgba(255, 218, 152, 0.06);
-  }
-  .card h1 {
-    margin: 0 0 6px; font-size: clamp(27px, 5vw, 38px);
-    font-family: "Amiri", "Cairo", serif;
-    background: linear-gradient(180deg, #fff6de 0%, #f5cb82 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    font-weight: 700; line-height: 1.25;
-    text-shadow: 0 10px 30px rgba(255, 198, 102, 0.15);
-  }
-  .card .subtitle { margin: 0 0 20px; font-size: 15px; color: #8eeedd; font-weight: 600; opacity: 0.92; }
+  .card h1 { margin: 0 0 8px; font-size: clamp(24px, 4.5vw, 32px); color: #ffe3a3; font-weight: 800; }
+  .card .subtitle { margin: 0 0 18px; font-size: 16px; color: #82eedb; font-weight: 600; }
   .notice {
-    text-align: right; padding: 15px 18px; border-radius: 14px;
-    background: rgba(255, 255, 255, 0.035); border: 1px solid rgba(255, 255, 255, 0.09);
-    font-size: 13.5px; line-height: 1.85; color: #d8e5f2; margin-bottom: 18px;
+    text-align: right; padding: 14px 16px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.045); border: 1px solid rgba(255, 255, 255, 0.11);
+    font-size: 14px; line-height: 1.8; color: #d6e4f2; margin-bottom: 18px;
   }
   .consent-row {
     display: flex; align-items: flex-start; gap: 10px; text-align: right;
-    font-size: 13.5px; color: #eaf2fb; margin-bottom: 22px; cursor: pointer;
+    font-size: 14px; color: #e8f1fa; margin-bottom: 20px; cursor: pointer;
   }
-  .consent-row input { width: 20px; height: 20px; margin-top: 3px; accent-color: #f3c87b; flex-shrink: 0; cursor: pointer; }
-  .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 2; }
+  .consent-row input { width: 20px; height: 20px; margin-top: 4px; accent-color: #65e6d0; flex-shrink: 0; cursor: pointer; }
+  .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
   button.primary {
-    border: 0; border-radius: 13px; padding: 13px 30px; font-family: inherit;
-    font-size: 15.5px; font-weight: 800;
-    background: linear-gradient(135deg, #f8d896 0%, #7ae9d6 100%);
-    color: #06121a; cursor: pointer;
-    box-shadow: 0 12px 30px rgba(122, 233, 214, 0.22);
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border: 0; border-radius: 12px; padding: 13px 28px; font-family: inherit;
+    font-size: 16px; font-weight: 800; background: linear-gradient(135deg, #5be3cc, #ffe09a);
+    color: #07131d; cursor: pointer;
   }
-  button.primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 16px 38px rgba(248, 216, 150, 0.3); }
-  button.primary:disabled, button.secondary:disabled { opacity: 0.32; cursor: not-allowed; }
+  button.primary:disabled, button.secondary:disabled { opacity: 0.35; cursor: not-allowed; }
   button.secondary {
-    border: 1px solid rgba(210, 224, 240, 0.28); border-radius: 13px; padding: 12px 22px;
+    border: 1px solid rgba(154, 198, 224, 0.4); border-radius: 12px; padding: 12px 20px;
     font-family: inherit; font-size: 14px; font-weight: 700;
-    background: rgba(14, 24, 38, 0.85); color: #eef5fc; cursor: pointer;
-    transition: border-color 0.2s ease, background 0.2s ease;
+    background: rgba(18, 30, 44, 0.85); color: #eaf4ff; cursor: pointer;
   }
-  button.secondary:hover:not(:disabled) { border-color: rgba(255, 220, 150, 0.55); background: rgba(24, 36, 52, 0.92); }
 
   #hud {
-    position: fixed; z-index: 12; left: 14px; top: 14px;
-    max-width: min(430px, calc(100vw - 28px)); padding: 10px 12px; border-radius: 12px;
-    border: 1px solid rgba(255, 224, 158, 0.22); background: rgba(5, 10, 18, 0.72);
-    backdrop-filter: blur(10px); font-size: 12px; color: #ccdcea;
+    position: fixed; z-index: 10; left: 12px; top: 12px;
+    max-width: min(440px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 12px;
+    border: 1px solid rgba(124, 240, 216, 0.25); background: rgba(6, 12, 22, 0.8);
+    backdrop-filter: blur(8px); font-size: 12px; color: #c7d9ea;
   }
   #hud.hidden { display: none; }
   #hud .hud-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
   #hud button {
-    border: 1px solid rgba(154, 220, 210, 0.3); border-radius: 8px; padding: 4px 9px;
-    background: rgba(18, 30, 44, 0.82); color: #eef7ff;
+    border: 1px solid rgba(124, 240, 216, 0.35); border-radius: 8px; padding: 4px 9px;
+    background: rgba(18, 34, 48, 0.88); color: #eef7ff;
     font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
   }
-  #hud button.active { background: linear-gradient(135deg, #f3ce85, #76ebd7); color: #06131c; border-color: transparent; }
-  #hud button.pause-btn { border-color: rgba(255, 138, 138, 0.52); color: #ffd4d4; }
-  #status { margin-top: 6px; color: #f1d496; font-size: 11px; line-height: 1.5; }
-  #xrTip { margin-top: 14px; font-size: 12px; color: #9eb4c8; }
+  #hud button.active { background: #5be3cc; color: #06131c; border-color: #5be3cc; }
+  #hud button.pause-btn { border-color: rgba(255, 138, 138, 0.55); color: #ffd4d4; }
+  #status { margin-top: 6px; color: #7cf0d8; font-size: 11px; line-height: 1.5; }
+  #xrTip { margin-top: 12px; font-size: 12px; color: #9ab3c9; }
   #errBox {
     display: none; position: fixed; z-index: 9999; left: 12px; right: 12px; bottom: 12px;
     max-height: 36vh; overflow: auto; padding: 10px 14px; border-radius: 10px;
@@ -172,23 +92,14 @@
 <body>
 <canvas id="view"></canvas>
 
-<!-- Subtle cinema film finish on desktop flat-screen preview (auto-hidden inside VR headset) -->
-<div id="cinemaOverlay">
-  <div class="letterbox top"></div>
-  <div class="letterbox bottom"></div>
-  <div id="filmVignette"></div>
-  <div id="filmGrain"></div>
-</div>
-
 <div id="overlay">
   <div class="card">
-    <div class="kicker">فيلم واقعي تفاعلي • VR</div>
     <h1>من العاصفة إلى النور</h1>
-    <p class="subtitle">لم يفت الأوان أبداً… وما زال الفجرُ قريباً</p>
+    <p class="subtitle">لم يفت الأوان أبداً</p>
     <div class="notice">
-      • هذه التجربة مؤثرة عاطفياً وموجّهة لدعم التعافي والأمل بصدقٍ ودفء ودون إهانة.<br>
-      • تتضمن مطراً غزيراً، وبرقاً هادئاً وآمناً (أقل بكثير من 3 ومضات/ث)، وغرفة خرسانية تضيق ببطء وتتوقف على مسافة مريحة (≥ 1.5 متر).<br>
-      • يُفضَّل استخدام <strong>سماعات الرأس</strong> لتعيش كامل التأثير السينمائي. ويمكنك التوقف بأي لحظة بلمس <strong>«توقف»</strong> أو رفع كفك نحو وجهك <strong>3 ثوانٍ</strong>.
+      • هذه التجربة مؤثرة عاطفياً وموجّهة لدعم التعافي والأمل دون إهانة أو تخويف.<br>
+      • تتضمن المشاهد مطراً غزيراً، وبرقاً هادئاً وآمناً (أقل بكثير من 3 ومضات في الثانية)، وغرفة خرسانية تضيق ببطء وتتوقف على مسافة مريحة (≥ 1.5 متر).<br>
+      • يمكنك التوقف في أي لحظة بلمس زر <strong>«توقف»</strong> أو برفع كفك المفتوح نحو وجهك لمدة <strong>3 ثوانٍ</strong>.
     </div>
     <label class="consent-row">
       <input id="consentCheck" type="checkbox">
@@ -196,9 +107,9 @@
     </label>
     <div class="btn-row">
       <button id="startVrBtn" class="primary" disabled>ابدأ داخل النظارة (VR)</button>
-      <button id="startFlatBtn" class="secondary" disabled>معاينة سينمائية على الشاشة</button>
+      <button id="startFlatBtn" class="secondary" disabled>معاينة على الشاشة</button>
     </div>
-    <div id="xrTip">جاري تهيئة المحرك السينمائي…</div>
+    <div id="xrTip">جاري تهيئة المحرك…</div>
   </div>
 </div>
 
@@ -266,462 +177,522 @@ import {
 } from './visuals.js?v=9';
 
 // ===========================================================================
-// الإعدادات القابلة للتعديل
+// الإعدادات الزمنية المطلوبة بالضبط
 // ===========================================================================
 const HELP_CENTER_NAME = 'مركز الأمل للمساعدة والتعافي';
 const HELP_CENTER_PHONE = '+213 000 000 000';
 const INITIAL_LOD_SPLATS = 380000;
-const MOTIVATION_VOLUME = 0.50;
+const MOTIVATION_VOLUME = 0.52;
 
 const SPZ_ROTATION_X = { spring: 0, mosque: Math.PI };
 
-const SCENE1_WAIT_SEC = 33.0;
-const SCENE2_DURATION_SEC = 23.0;
+// تم الخصم كما طلبت بالضبط: مشهد 1 (-2s), مشهد 2 (-2s), مشهد 4 (-3s)
+const SCENE1_WAIT_SEC = 31.0;
+const SCENE2_DURATION_SEC = 21.0;
 const SCENE3_WAIT_SEC = 33.0;
-const SCENE4_DURATION_SEC = 29.0;
+const SCENE4_DURATION_SEC = 26.0;
 
 // ===========================================================================
-// أدوات VFX سينمائية مدمجة (VR-Safe + Zero NaN on Quest Adreno)
+// محرك مؤثرات صوتية درامية واقعية (Web Audio — بدون أي ملفات خارجية)
 // ===========================================================================
-function makeRadialGlowTex(size = 128, inner = 'rgba(255,255,255,1)', mid = 'rgba(255,255,255,0.4)') {
-  const c = document.createElement('canvas'); c.width = size; c.height = size;
-  const ctx = c.getContext('2d'), h = size * 0.5;
-  const g = ctx.createRadialGradient(h, h, 0, h, h, h);
-  g.addColorStop(0.0, inner);
-  g.addColorStop(0.28, mid);
-  g.addColorStop(0.68, 'rgba(255,255,255,0.06)');
-  g.addColorStop(1.0, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function makeOpticalBokehTex(size = 128) {
-  const c = document.createElement('canvas'); c.width = size; c.height = size;
-  const ctx = c.getContext('2d'), h = size * 0.5;
-  const g = ctx.createRadialGradient(h, h, size * 0.08, h, h, h * 0.92);
-  g.addColorStop(0.0, 'rgba(255,255,255,0.18)');
-  g.addColorStop(0.58, 'rgba(255,255,255,0.32)');
-  g.addColorStop(0.82, 'rgba(255,255,255,0.88)');
-  g.addColorStop(0.92, 'rgba(255,255,255,0.22)');
-  g.addColorStop(1.0, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function makeAnamorphicFlareTex(w = 512, h = 96) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
-  const gx = ctx.createLinearGradient(0, 0, w, 0);
-  gx.addColorStop(0.0, 'rgba(255,255,255,0)');
-  gx.addColorStop(0.32, 'rgba(255,255,255,0.14)');
-  gx.addColorStop(0.47, 'rgba(255,255,255,0.72)');
-  gx.addColorStop(0.5, 'rgba(255,255,255,1.0)');
-  gx.addColorStop(0.53, 'rgba(255,255,255,0.72)');
-  gx.addColorStop(0.68, 'rgba(255,255,255,0.14)');
-  gx.addColorStop(1.0, 'rgba(255,255,255,0)');
-  ctx.fillStyle = gx; ctx.fillRect(0, 0, w, h);
-  ctx.globalCompositeOperation = 'destination-in';
-  const gy = ctx.createLinearGradient(0, 0, 0, h);
-  gy.addColorStop(0.0, 'rgba(0,0,0,0)');
-  gy.addColorStop(0.4, 'rgba(0,0,0,0.45)');
-  gy.addColorStop(0.5, 'rgba(0,0,0,1)');
-  gy.addColorStop(0.6, 'rgba(0,0,0,0.45)');
-  gy.addColorStop(1.0, 'rgba(0,0,0,0)');
-  ctx.fillStyle = gy; ctx.fillRect(0, 0, w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-const TEX_GLOW = makeRadialGlowTex(128);
-const TEX_BOKEH = makeOpticalBokehTex(128);
-const TEX_FLARE = makeAnamorphicFlareTex(512, 96);
-
-function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
-function easeOutCubic(x) { const t = clamp01(x); return 1 - Math.pow(1 - t, 3); }
-function easeInOutSine(x) { return -(Math.cos(Math.PI * clamp01(x)) - 1) / 2; }
-
-// Cinematic in-world VR-safe peripheral vignette + emotional light pulse dome
-class CinemaLensRig {
-  constructor() {
-    this.geo = new THREE.SphereGeometry(0.55, 24, 16);
-    this.mat = new THREE.ShaderMaterial({
-      uniforms: {
-        uColor: { value: new THREE.Color(0x04070d) },
-        uVignette: { value: 0.34 },
-        uFlashColor: { value: new THREE.Color(0xffe6b0) },
-        uFlash: { value: 0.0 },
-        uPulse: { value: 0.0 },
-      },
-      vertexShader: `
-        varying vec3 vDir;
-        void main() {
-          vDir = normalize(position);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uColor;
-        uniform float uVignette;
-        uniform vec3 uFlashColor;
-        uniform float uFlash;
-        uniform float uPulse;
-        varying vec3 vDir;
-        void main() {
-          float fwd = max(-vDir.z, 0.0);
-          float edge = pow(clamp(1.0 - fwd, 0.0, 1.0), 2.15);
-          float vigA = edge * uVignette * (1.0 + uPulse * 0.25);
-          vec3 col = uColor * vigA + uFlashColor * uFlash * (0.45 + 0.55 * (1.0 - edge));
-          float alpha = clamp(vigA + uFlash * 0.68, 0.0, 0.85);
-          if (alpha < 0.004) discard;
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-      transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,
-    });
-    this.mesh = new THREE.Mesh(this.geo, this.mat);
-    this.mesh.renderOrder = 950;
-    this.mesh.frustumCulled = false;
-    this.flashLevel = 0;
-  }
-  triggerFlash(hex = 0xffe8b8, strength = 0.65) {
-    this.mat.uniforms.uFlashColor.value.set(hex);
-    this.flashLevel = Math.max(this.flashLevel, strength);
-  }
-  setMood(hex, vignette = 0.34) {
-    this.mat.uniforms.uColor.value.set(hex);
-    this.mat.uniforms.uVignette.value = vignette;
-  }
-  update(dt, headPos, headQuat, pulse = 0) {
-    this.mesh.position.copy(headPos);
-    this.mesh.quaternion.copy(headQuat);
-    this.flashLevel = Math.max(0, this.flashLevel - dt * 0.88);
-    this.mat.uniforms.uFlash.value = this.flashLevel;
-    this.mat.uniforms.uPulse.value = pulse;
-  }
-}
-
-// Parallax 35mm f/1.2 optical bokeh field for cinematic depth & emotion
-function createBokehField({ count = 46, color = 0xffd28a, altColor = 0x8cc8ff, radius = 8.5, minY = 0.5, maxY = 4.6, size = 0.42, riseSpeed = 0.09, opacity = 0.28 } = {}) {
-  const geo = new THREE.BufferGeometry();
-  const pos = new Float32Array(count * 3);
-  const col = new Float32Array(count * 3);
-  const phase = new Float32Array(count);
-  const cA = new THREE.Color(color), cB = new THREE.Color(altColor);
-  for (let i = 0; i < count; i++) {
-    const r = 1.9 + Math.random() * radius;
-    const a = Math.random() * Math.PI * 2;
-    pos[i * 3] = Math.cos(a) * r;
-    pos[i * 3 + 1] = minY + Math.random() * (maxY - minY);
-    pos[i * 3 + 2] = Math.sin(a) * r - 1.6;
-    const cc = Math.random() < 0.65 ? cA : cB;
-    col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
-    phase[i] = Math.random() * Math.PI * 2;
-  }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const mat = new THREE.PointsMaterial({
-    map: TEX_BOKEH, size, vertexColors: true, transparent: true, opacity,
-    depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const points = new THREE.Points(geo, mat);
-  points.renderOrder = 21;
-  points.frustumCulled = false;
-  return {
-    points,
-    setOpacity(o) { mat.opacity = Math.max(0, o); points.visible = o > 0.004; },
-    setColorMix(hexA, hexB) {
-      const nA = new THREE.Color(hexA), nB = new THREE.Color(hexB);
-      for (let i = 0; i < count; i++) {
-        const cc = (i % 3 === 0) ? nB : nA;
-        col[i * 3] = cc.r; col[i * 3 + 1] = cc.g; col[i * 3 + 2] = cc.b;
-      }
-      geo.attributes.color.needsUpdate = true;
-    },
-    update(dt, t) {
-      if (!points.visible) return;
-      for (let i = 0; i < count; i++) {
-        const i3 = i * 3;
-        pos[i3] += Math.sin(t * 0.28 + phase[i]) * 0.09 * dt;
-        pos[i3 + 1] += (riseSpeed + Math.cos(t * 0.4 + phase[i]) * 0.05) * dt;
-        if (pos[i3 + 1] > maxY) pos[i3 + 1] = minY;
-        if (pos[i3 + 1] < minY) pos[i3 + 1] = maxY;
-      }
-      geo.attributes.position.needsUpdate = true;
-    },
-    dispose() { geo.dispose(); mat.dispose(); },
-  };
-}
-
-// Luminous flowing wind / spirit ribbons (true organic film VFX)
-function createLightRibbons({ count = 5, radius = 2.6, height = 1.6, color = 0xffe4a8, opacity = 0.28, speed = 0.35 } = {}) {
-  const group = new THREE.Group();
-  const ribbons = [];
-  const mats = [];
-  const geos = [];
-  for (let i = 0; i < count; i++) {
-    const pts = [];
-    const baseAngle = (i / count) * Math.PI * 2;
-    const r = radius * (0.75 + (i % 3) * 0.22);
-    const y0 = 0.65 + (i % 3) * 0.55;
-    for (let s = 0; s <= 32; s++) {
-      const f = s / 32;
-      const ang = baseAngle + f * 2.15;
-      pts.push(new THREE.Vector3(Math.cos(ang) * r, y0 + Math.sin(f * Math.PI * 2 + i) * 0.38, Math.sin(ang) * r - 1.2));
-    }
-    const curve = new THREE.CatmullRomCurve3(pts);
-    const geo = new THREE.TubeGeometry(curve, 36, 0.012 + (i % 2) * 0.008, 4, false);
-    const mat = new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.renderOrder = 22;
-    group.add(mesh);
-    geos.push(geo); mats.push(mat);
-    ribbons.push({ mesh, mat, baseY: y0, phase: i * 1.37 });
-  }
-  return {
-    group,
-    setOpacity(v) { mats.forEach(m => m.opacity = Math.max(0, v)); group.visible = v > 0.004; },
-    setColor(hex) { mats.forEach(m => m.color.set(hex)); },
-    update(dt, t) {
-      if (!group.visible) return;
-      for (const r of ribbons) {
-        r.mesh.rotation.y += dt * speed * (0.65 + (r.phase % 0.6));
-        r.mesh.position.y = Math.sin(t * 0.7 + r.phase) * 0.16;
-      }
-    },
-    dispose() { geos.forEach(g => g.dispose()); mats.forEach(m => m.dispose()); },
-  };
-}
-
-// Soft layered low ground fog / steam wisps for atmospheric parallax
-function createSteamPlumes({ count = 14, color = 0x99b8dc, center = new THREE.Vector3(0, 0.25, -2.5), spreadX = 4.2, spreadZ = 3.0, opacity = 0.09 } = {}) {
-  const group = new THREE.Group();
-  const mats = [];
-  const items = [];
-  for (let i = 0; i < count; i++) {
-    const mat = new THREE.SpriteMaterial({
-      map: TEX_GLOW, color, transparent: true, opacity: opacity * (0.55 + Math.random() * 0.7),
-      depthWrite: false, blending: THREE.AdditiveBlending,
-    });
-    const sp = new THREE.Sprite(mat);
-    const sx = 2.0 + Math.random() * 2.8, sy = 0.8 + Math.random() * 1.1;
-    sp.scale.set(sx, sy, 1);
-    const bx = center.x + (Math.random() - 0.5) * spreadX * 2;
-    const by = center.y + Math.random() * 0.7;
-    const bz = center.z + (Math.random() - 0.5) * spreadZ * 2;
-    sp.position.set(bx, by, bz);
-    sp.renderOrder = 14;
-    group.add(sp);
-    mats.push(mat);
-    items.push({ sp, mat, baseOp: mat.opacity, bx, by, bz, speed: 0.4 + Math.random() * 0.5, phase: Math.random() * 6.28 });
-  }
-  return {
-    group,
-    setOpacityScale(s) { items.forEach(it => it.mat.opacity = it.baseOp * clamp01(s)); group.visible = s > 0.01; },
-    update(dt, t) {
-      if (!group.visible) return;
-      for (const it of items) {
-        it.sp.position.x = it.bx + Math.sin(t * 0.25 * it.speed + it.phase) * 1.1;
-        it.sp.position.y = it.by + Math.cos(t * 0.35 + it.phase) * 0.14;
-      }
-    },
-    dispose() { mats.forEach(m => m.dispose()); },
-  };
-}
-
-// Distant rolling horizon silhouettes so outdoor meadows never end flat
-function createRollingHillsRing({ radius = 21.5, color = 0x355339, height = 4.6, segments = 64 } = {}) {
-  const geo = new THREE.CylinderGeometry(radius, radius, height, segments, 1, true);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y > 0) {
-      const a = Math.atan2(pos.getZ(i), pos.getX(i));
-      const ridge = Math.sin(a * 3.0) * 1.45 + Math.cos(a * 7.0 + 0.8) * 0.75 + Math.sin(a * 13.0) * 0.3;
-      pos.setY(i, y + ridge);
-    } else {
-      pos.setY(i, -0.6);
-    }
-  }
-  geo.computeVertexNormals();
-  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, transparent: true, opacity: 0.88, fog: true });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = 1.6;
-  mesh.renderOrder = -6;
-  return {
-    mesh,
-    setColor(hex) { mat.color.set(hex); },
-    setOpacity(o) { mat.opacity = clamp01(o); },
-    dispose() { geo.dispose(); mat.dispose(); },
-  };
-}
-
-// Emotional caustic ripple mirror pool under Mom & Dad in Scene 4
-function createGoldenRippleFloor() {
-  const geo = new THREE.CircleGeometry(14, 56);
-  geo.rotateX(-Math.PI / 2);
-  const mat = new THREE.ShaderMaterial({
-    uniforms: {
-      uTime: { value: 0 },
-      uOpacity: { value: 0.65 },
-      uOrigin: { value: new THREE.Vector2(0, -1.8) },
-      uColor: { value: new THREE.Color(0xffd48f) },
-    },
-    vertexShader: `
-      varying vec3 vWorld;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorld = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: `
-      uniform float uTime;
-      uniform float uOpacity;
-      uniform vec2 uOrigin;
-      uniform vec3 uColor;
-      varying vec3 vWorld;
-      void main() {
-        vec2 d = vWorld.xz - uOrigin;
-        float dist = length(d);
-        float w1 = sin(dist * 7.5 - uTime * 2.1) * 0.5 + 0.5;
-        float w2 = sin(dist * 13.0 - uTime * 3.1 + atan(d.y, d.x) * 3.0) * 0.5 + 0.5;
-        float rings = pow(max(w1 * w2, 0.0001), 2.4);
-        float glow = exp(-dist * dist * 0.16);
-        float fade = smoothstep(13.5, 2.0, length(vWorld.xz));
-        float a = (rings * 0.55 + glow * 0.58) * fade * uOpacity;
-        if (a < 0.003) discard;
-        gl_FragColor = vec4(uColor * (0.8 + glow * 0.8), a);
-      }
-    `,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.y = 0.009;
-  mesh.renderOrder = 2;
-  return {
-    mesh,
-    setOrigin(x, z) { mat.uniforms.uOrigin.value.set(x, z); },
-    setOpacity(o) { mat.uniforms.uOpacity.value = clamp01(o); },
-    update(t) { mat.uniforms.uTime.value = t; },
-    dispose() { geo.dispose(); mat.dispose(); },
-  };
-}
-
-// ===========================================================================
-// محرك موسيقى وأصوات سينمائية مدمج (Web Audio API — صفر ملفات خارجية!)
-// ===========================================================================
-class CinemaScore {
-  constructor() {
-    this.ctx = null; this.master = null; this.padGain = null; this.droneGain = null;
-    this.droneOsc = null; this.droneFilter = null; this.padOscs = []; this.started = false;
-  }
+class DramaSFX {
+  constructor() { this.ctx = null; this.master = null; this.ready = false; }
   init() {
-    if (this.started) return;
+    if (this.ready) return;
     const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
     try {
       this.ctx = new Ctx();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.42;
+      this.master.gain.value = 0.85;
       this.master.connect(this.ctx.destination);
-
-      // Deep cinema sub-bass drone
-      this.droneGain = this.ctx.createGain(); this.droneGain.gain.value = 0.0001;
-      this.droneFilter = this.ctx.createBiquadFilter(); this.droneFilter.type = 'lowpass'; this.droneFilter.frequency.value = 110;
-      this.droneOsc = this.ctx.createOscillator(); this.droneOsc.type = 'sawtooth'; this.droneOsc.frequency.value = 46.25;
-      const sub = this.ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = 36.7;
-      this.droneOsc.connect(this.droneFilter); sub.connect(this.droneFilter);
-      this.droneFilter.connect(this.droneGain); this.droneGain.connect(this.master);
-      this.droneOsc.start(); sub.start();
-
-      // Warm analog emotional pad chord bank
-      this.padGain = this.ctx.createGain(); this.padGain.gain.value = 0.0001;
-      const padLP = this.ctx.createBiquadFilter(); padLP.type = 'lowpass'; padLP.frequency.value = 720;
-      padLP.connect(this.padGain); this.padGain.connect(this.master);
-      const freqs = [146.83, 220.0, 293.66, 369.99];
-      for (let i = 0; i < freqs.length; i++) {
-        const o = this.ctx.createOscillator(); o.type = i % 2 === 0 ? 'triangle' : 'sine';
-        o.frequency.value = freqs[i]; o.detune.value = (i - 1.5) * 7;
-        const g = this.ctx.createGain(); g.gain.value = i === 0 ? 0.28 : 0.17;
-        o.connect(g); g.connect(padLP); o.start();
-        this.padOscs.push(o);
-      }
-      this.started = true;
+      this.ready = true;
     } catch {}
   }
-  _ramp(param, val, sec = 2.0) {
-    if (!this.ctx || !param) return;
-    const now = this.ctx.currentTime;
-    param.cancelScheduledValues(now);
-    param.setValueAtTime(Math.max(0.0001, param.value), now);
-    param.linearRampToValueAtTime(Math.max(0.0001, val), now + Math.max(0.08, sec));
-  }
-  _setChord(freqs, sec = 2.4) {
-    if (!this.ctx) return;
-    const now = this.ctx.currentTime;
-    this.padOscs.forEach((o, i) => {
-      o.frequency.cancelScheduledValues(now);
-      o.frequency.setValueAtTime(o.frequency.value, now);
-      o.frequency.exponentialRampToValueAtTime(freqs[i % freqs.length], now + sec);
-    });
-  }
-  setMood(mood) {
-    if (!this.started) return;
+  _ensure() {
+    if (!this.ready) return false;
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
-    if (mood === 'storm') {
-      this._ramp(this.droneGain.gain, 0.24, 1.8); this._ramp(this.droneFilter.frequency, 115, 1.8);
-      this._setChord([110, 164.81, 220, 261.63], 2.2); // Am melancholic
-      this._ramp(this.padGain.gain, 0.08, 2.2);
-    } else if (mood === 'spring') {
-      this._ramp(this.droneGain.gain, 0.001, 2.0);
-      this._setChord([146.83, 220.0, 293.66, 369.99], 2.4); // Dmaj warm sunlit
-      this._ramp(this.padGain.gain, 0.16, 2.4);
-    } else if (mood === 'vault') {
-      this._ramp(this.droneGain.gain, 0.30, 1.5); this._ramp(this.droneFilter.frequency, 95, 1.5);
-      this._setChord([116.54, 174.61, 220.0, 277.18], 2.0); // tense minor/dim
-      this._ramp(this.padGain.gain, 0.06, 1.8);
-    } else if (mood === 'cathedral') {
-      this._ramp(this.droneGain.gain, 0.06, 2.4);
-      this._setChord([130.81, 196.0, 246.94, 329.63], 2.6); // Cmaj7 heartbreaking tenderness
-      this._ramp(this.padGain.gain, 0.18, 2.4);
-    } else if (mood === 'dawn') {
-      this._ramp(this.droneGain.gain, 0.001, 2.4);
-      this._setChord([146.83, 220.0, 293.66, 369.99], 2.6); // Radiant Dmaj
-      this._ramp(this.padGain.gain, 0.22, 2.4);
-    } else {
-      this._ramp(this.droneGain.gain, 0.001, 1.4);
-      this._ramp(this.padGain.gain, 0.05, 1.4);
+    return true;
+  }
+  _noiseBuffer(sec) {
+    const len = Math.floor(this.ctx.sampleRate * sec);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+  electricPop() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(0.28);
+    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.setValueAtTime(2400, now); bp.Q.value = 1.6;
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.45, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    src.connect(bp); bp.connect(g); g.connect(this.master); src.start(now);
+    const buzz = this.ctx.createOscillator(); buzz.type = 'sawtooth'; buzz.frequency.setValueAtTime(120, now);
+    const bg = this.ctx.createGain(); bg.gain.setValueAtTime(0.18, now); bg.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+    buzz.connect(bg); bg.connect(this.master); buzz.start(now); buzz.stop(now + 0.48);
+  }
+  glassShatter() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    for (let i = 0; i < 6; i++) {
+      const t = now + i * 0.032 + Math.random() * 0.025;
+      const o = this.ctx.createOscillator(); o.type = 'triangle';
+      o.frequency.setValueAtTime(2800 + Math.random() * 3400, t);
+      o.frequency.exponentialRampToValueAtTime(900 + Math.random() * 700, t + 0.14);
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.16);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.18);
+    }
+    const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(0.32);
+    const hp = this.ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200;
+    const ng = this.ctx.createGain(); ng.gain.setValueAtTime(0.28, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    src.connect(hp); hp.connect(ng); ng.connect(this.master); src.start(now);
+  }
+  carPassBy() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    const panner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.setValueAtTime(-0.95, now);
+      panner.pan.linearRampToValueAtTime(0.95, now + 3.2);
+      panner.connect(this.master);
+    }
+    const out = panner || this.master;
+    const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(3.4);
+    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(900, now);
+    bp.frequency.exponentialRampToValueAtTime(1400, now + 1.45);
+    bp.frequency.exponentialRampToValueAtTime(340, now + 3.2);
+    bp.Q.value = 0.85;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.42, now + 1.4);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 3.3);
+    src.connect(bp); bp.connect(g); g.connect(out); src.start(now);
+
+    const eng = this.ctx.createOscillator(); eng.type = 'sawtooth';
+    eng.frequency.setValueAtTime(125, now);
+    eng.frequency.linearRampToValueAtTime(118, now + 1.4);
+    eng.frequency.exponentialRampToValueAtTime(66, now + 3.2);
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const eg = this.ctx.createGain();
+    eg.gain.setValueAtTime(0.001, now);
+    eg.gain.linearRampToValueAtTime(0.16, now + 1.35);
+    eg.gain.exponentialRampToValueAtTime(0.001, now + 3.2);
+    eng.connect(lp); lp.connect(eg); eg.connect(out); eng.start(now); eng.stop(now + 3.3);
+  }
+  distantSiren() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(); o.type = 'triangle';
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 950;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.055, now + 1.4);
+    g.gain.linearRampToValueAtTime(0.001, now + 4.4);
+    for (let i = 0; i < 4; i++) {
+      o.frequency.setValueAtTime(610, now + i * 1.05);
+      o.frequency.linearRampToValueAtTime(840, now + i * 1.05 + 0.52);
+      o.frequency.linearRampToValueAtTime(610, now + i * 1.05 + 1.02);
+    }
+    o.connect(lp); lp.connect(g); g.connect(this.master); o.start(now); o.stop(now + 4.5);
+  }
+  windGust(sec = 2.6, vol = 0.28) {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(sec + 0.2);
+    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(220, now);
+    bp.frequency.exponentialRampToValueAtTime(620, now + sec * 0.4);
+    bp.frequency.exponentialRampToValueAtTime(180, now + sec);
+    bp.Q.value = 1.4;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(vol, now + sec * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.001, now + sec);
+    src.connect(bp); bp.connect(g); g.connect(this.master); src.start(now);
+  }
+  bassFreezeStop() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(125, now);
+    o.frequency.exponentialRampToValueAtTime(28, now + 0.9);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.55, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+    o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 1.4);
+  }
+  heavyDoorCreak() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(140, now);
+    o.frequency.exponentialRampToValueAtTime(84, now + 0.9);
+    o.frequency.exponentialRampToValueAtTime(118, now + 1.65);
+    o.frequency.exponentialRampToValueAtTime(68, now + 2.4);
+    const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 340; bp.Q.value = 5.5;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.25);
+    g.gain.linearRampToValueAtTime(0.10, now + 1.8);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 2.6);
+    o.connect(bp); bp.connect(g); g.connect(this.master); o.start(now); o.stop(now + 2.7);
+  }
+  metalClatter() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    for (let i = 0; i < 8; i++) {
+      const t = now + i * 0.055 + Math.random() * 0.03;
+      const o = this.ctx.createOscillator(); o.type = 'square';
+      const f = 1400 + Math.random() * 2400;
+      o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 0.72, t + 0.09);
+      const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 6;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.08 * (1 - i / 10), t); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.12);
+      o.connect(bp); bp.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.13);
     }
   }
-  playSwell(type = 'hope') {
-    if (!this.started || !this.ctx) return;
+  birdWingBurst() {
+    if (!this._ensure()) return;
     const now = this.ctx.currentTime;
-    const chord = type === 'tear'
-      ? [261.63, 329.63, 392.0, 493.88, 587.33] // Cmaj9
-      : type === 'triumph'
-      ? [293.66, 369.99, 440.0, 587.33, 739.99] // radiant Dmaj
-      : [220.0, 261.63, 329.63, 440.0];
-    chord.forEach((f, idx) => {
-      const o = this.ctx.createOscillator(), g = this.ctx.createGain();
-      o.type = idx % 2 === 0 ? 'sine' : 'triangle'; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, now + idx * 0.08);
-      g.gain.exponentialRampToValueAtTime(0.09, now + idx * 0.08 + 1.15);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 5.2);
-      o.connect(g); g.connect(this.master);
-      o.start(now + idx * 0.08); o.stop(now + idx * 0.08 + 5.4);
+    for (let i = 0; i < 7; i++) {
+      const t = now + i * 0.09;
+      const src = this.ctx.createBufferSource(); src.buffer = this._noiseBuffer(0.08);
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 650;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.16, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+      src.connect(lp); lp.connect(g); g.connect(this.master); src.start(t);
+    }
+  }
+  wireDrop() {
+    if (!this._ensure()) return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(340, now); o.frequency.exponentialRampToValueAtTime(110, now + 0.16);
+    const g = this.ctx.createGain(); g.gain.setValueAtTime(0.18, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+    o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 0.22);
+  }
+}
+
+// ===========================================================================
+// اكتشاف وتحميل جميع الصور تلقائياً (frame1..12 و memory1..12 بدون توقف عند 3!)
+// ===========================================================================
+const probeCache = new Map();
+function normalizeUrlKey(u) {
+  return String(u || '').split('?')[0].replace(/^\.\//, '').toLowerCase();
+}
+async function urlIsRealImage(url) {
+  if (probeCache.has(url)) return probeCache.get(url);
+  let ok = false;
+  try {
+    let res = await fetch(url, { method: 'HEAD' });
+    if (res.status === 405 || res.status === 403) res = await fetch(url, { method: 'GET' });
+    if (res.ok) {
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      ok = ct.startsWith('image/') || (!ct.includes('text/html') && /\.(png|jpe?g|webp)$/i.test(url));
+    }
+  } catch { ok = false; }
+  probeCache.set(url, ok);
+  return ok;
+}
+
+async function expandPictureList(existingList = [], prefix = 'frame', maxIndex = 12) {
+  const result = [];
+  const seen = new Set();
+  const add = u => {
+    const k = normalizeUrlKey(u);
+    if (!k || seen.has(k)) return;
+    seen.add(k);
+    result.push(u);
+  };
+  for (const u of existingList) add(u);
+
+  // Extract directory and naming style from existing manifest items
+  let dir = './pictures/';
+  let sep = '';
+  if (existingList.length > 0) {
+    const first = String(existingList[0]).split('?')[0];
+    const slash = first.lastIndexOf('/');
+    if (slash >= 0) dir = first.slice(0, slash + 1);
+    const fname = first.slice(slash + 1);
+    if (fname.includes('_')) sep = '_';
+    else if (fname.includes('-')) sep = '-';
+  }
+
+  // Probe missing numbered files (frame4..frame12, memory4..memory12, etc.)
+  const presentNums = new Set();
+  for (const u of result) {
+    const m = String(u).match(new RegExp(`${prefix}[_-]?(\\d+)`, 'i'));
+    if (m) presentNums.add(Number(m[1]));
+  }
+
+  const exts = ['jpg', 'png', 'webp', 'jpeg'];
+  const jobs = [];
+  for (let n = 1; n <= maxIndex; n++) {
+    if (presentNums.has(n)) continue;
+    jobs.push((async () => {
+      for (const ext of exts) {
+        const candidate = `${dir}${prefix}${sep}${n}.${ext}`;
+        if (await urlIsRealImage(candidate)) {
+          return { n, url: candidate };
+        }
+      }
+      return null;
+    })());
+  }
+  const found = (await Promise.all(jobs)).filter(Boolean).sort((a, b) => a.n - b.n);
+  for (const item of found) add(item.url);
+
+  // Sort numerically when filenames contain indices
+  result.sort((a, b) => {
+    const ma = String(a).match(/(\d+)\.[a-z0-9]+(\?.*)?$/i);
+    const mb = String(b).match(/(\d+)\.[a-z0-9]+(\?.*)?$/i);
+    if (ma && mb) return Number(ma[1]) - Number(mb[1]);
+    return 0;
+  });
+  return result;
+}
+
+// ===========================================================================
+// عناصر فيزيائية ثلاثية الأبعاد للأحداث الدرامية (بدون دوائر مضيئة مزعجة!)
+// ===========================================================================
+
+// 1) سيارة سيدان حقيقية ثلاثية الأبعاد تعبر الزقاق المبلل
+function createPassingCar() {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0x0f141b, roughness: 0.25, metalness: 0.78 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x1e2c3c, roughness: 0.12, metalness: 0.92 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.9 });
+  const headMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
+  const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1e28 });
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.56, 1.72), bodyMat); chassis.position.y = 0.56;
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.52, 1.48), glassMat); cabin.position.set(-0.22, 1.05, 0);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.08, 1.46), bodyMat); roof.position.set(-0.22, 1.32, 0);
+  group.add(chassis, cabin, roof);
+
+  const wGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.24, 14).rotateX(Math.PI / 2);
+  for (const [wx, wz] of [[1.32, 0.86], [1.32, -0.86], [-1.32, 0.86], [-1.32, -0.86]]) {
+    const w = new THREE.Mesh(wGeo, tireMat); w.position.set(wx, 0.32, wz); group.add(w);
+  }
+  const hGeo = new THREE.BoxGeometry(0.08, 0.14, 0.32);
+  const hL = new THREE.Mesh(hGeo, headMat); hL.position.set(2.06, 0.62, 0.58);
+  const hR = new THREE.Mesh(hGeo, headMat); hR.position.set(2.06, 0.62, -0.58);
+  const tL = new THREE.Mesh(hGeo, tailMat); tL.position.set(-2.06, 0.64, 0.58);
+  const tR = new THREE.Mesh(hGeo, tailMat); tR.position.set(-2.06, 0.64, -0.58);
+  group.add(hL, hR, tL, tR);
+
+  // Sharp forward headlight cones illuminating the rain ahead of the car
+  const beamGeo = new THREE.ConeGeometry(1.65, 6.8, 18, 1, true);
+  beamGeo.rotateZ(Math.PI / 2);
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffecc2, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const beam = new THREE.Mesh(beamGeo, beamMat); beam.position.set(5.45, 0.56, 0);
+  const beamLight = new THREE.SpotLight(0xffe8ba, 22, 18, 0.55, 0.55);
+  beamLight.position.set(2.1, 0.65, 0); beamLight.target.position.set(9.5, 0.1, 0);
+  const tailLight = new THREE.PointLight(0xff2028, 3.8, 5.5); tailLight.position.set(-2.4, 0.7, 0);
+  group.add(beam, beamLight, beamLight.target, tailLight);
+
+  group.visible = false;
+  return {
+    group,
+    dispose() {
+      group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+      bodyMat.dispose(); glassMat.dispose(); tireMat.dispose(); headMat.dispose(); tailMat.dispose(); beamMat.dispose();
+    },
+  };
+}
+
+// 2) سرب طيور ثلاثية الأبعاد بأجنحة تخفق فعلياً (للربيع والمشهد الأخير)
+function createBirdFlock({ count = 16, color = 0x181c22, wingSpan = 0.42 } = {}) {
+  const group = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.65, side: THREE.DoubleSide });
+  const wingGeo = new THREE.BufferGeometry();
+  wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, -0.08,   wingSpan, 0, -0.03,   0.04, 0, 0.08,
+    0, 0, -0.08,   wingSpan, 0, -0.03,   wingSpan * 0.65, 0, 0.05,
+  ], 3));
+  wingGeo.computeVertexNormals();
+  const bodyGeo = new THREE.ConeGeometry(0.035, 0.24, 5).rotateX(Math.PI / 2);
+
+  const birds = [];
+  for (let i = 0; i < count; i++) {
+    const b = new THREE.Group();
+    const lPivot = new THREE.Group(); const rPivot = new THREE.Group();
+    const lw = new THREE.Mesh(wingGeo, mat); lw.scale.x = -1; lPivot.add(lw);
+    const rw = new THREE.Mesh(wingGeo, mat); rPivot.add(rw);
+    b.add(new THREE.Mesh(bodyGeo, mat), lPivot, rPivot);
+    const s = 0.75 + Math.random() * 0.6;
+    b.scale.setScalar(s);
+    group.add(b);
+    const row = Math.ceil(i / 2);
+    const side = i === 0 ? 0 : (i % 2 === 0 ? 1 : -1);
+    birds.push({
+      mesh: b, lPivot, rPivot,
+      offsetX: side * row * 0.58 + (Math.random() - 0.5) * 0.22,
+      offsetY: (Math.random() - 0.5) * 0.35 + row * 0.08,
+      offsetZ: row * 0.45 + Math.random() * 0.25,
+      phase: Math.random() * Math.PI * 2,
+      flapSpeed: 8.5 + Math.random() * 3.5,
+      scatterDir: new THREE.Vector3((Math.random() - 0.5) * 1.4, 0.7 + Math.random() * 0.9, -0.5 - Math.random()).normalize(),
     });
   }
-  playSubImpact() {
-    if (!this.started || !this.ctx) return;
-    const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(118, now); o.frequency.exponentialRampToValueAtTime(28, now + 0.9);
-    g.gain.setValueAtTime(0.001, now); g.gain.linearRampToValueAtTime(0.45, now + 0.03);
-    g.gain.exponentialRampToValueAtTime(0.0008, now + 1.5);
-    o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 1.6);
+  group.visible = false;
+  return {
+    group,
+    birds,
+    updateFormation(time, center, lookTarget = null, panic = 0) {
+      group.visible = true;
+      for (const b of birds) {
+        const px = center.x + b.offsetX + (panic > 0 ? b.scatterDir.x * panic * 8 : 0);
+        const py = center.y + b.offsetY + Math.sin(time * 1.8 + b.phase) * 0.14 + (panic > 0 ? b.scatterDir.y * panic * 6 : 0);
+        const pz = center.z + b.offsetZ + (panic > 0 ? b.scatterDir.z * panic * 8 : 0);
+        b.mesh.position.set(px, py, pz);
+        if (lookTarget) b.mesh.lookAt(lookTarget);
+        const f = Math.sin(time * (b.flapSpeed + panic * 6) + b.phase) * 0.85 + 0.12;
+        b.lPivot.rotation.z = -f;
+        b.rPivot.rotation.z = f;
+      }
+    },
+    dispose() { wingGeo.dispose(); bodyGeo.dispose(); mat.dispose(); },
+  };
+}
+
+// 3) حطام فيزيائي ثلاثي الأبعاد مع جاذبية وارتداد على الأرضية (شظايا الزجاج / الخرسانة / حلقات السلسلة)
+function createDebrisPhysics({ count = 48, color = 0x555a62, metalness = 0.2, roughness = 0.82, size = 0.08, shape = 'chunk' } = {}) {
+  const geo = shape === 'ring'
+    ? new THREE.TorusGeometry(size * 0.65, size * 0.2, 6, 12)
+    : shape === 'shard'
+    ? new THREE.TetrahedronGeometry(size, 0)
+    : new THREE.DodecahedronGeometry(size, 0);
+  const mat = new THREE.MeshStandardMaterial({ color, metalness, roughness });
+  const mesh = new THREE.InstancedMesh(geo, mat, count);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+
+  const pos = [], vel = [], rot = [], rvel = [], life = new Float32Array(count), active = new Uint8Array(count), scale = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos.push(new THREE.Vector3()); vel.push(new THREE.Vector3());
+    rot.push(new THREE.Euler()); rvel.push(new THREE.Vector3());
+    scale[i] = 0.5 + Math.random() * 1.1;
   }
+  const dummy = new THREE.Object3D();
+  return {
+    mesh,
+    burst(origin, { speed = 3.2, spread = 0.35, up = 2.4, gravity = 9.2, duration = 4.5, countUse = count } = {}) {
+      mesh.visible = true;
+      for (let i = 0; i < Math.min(count, countUse); i++) {
+        active[i] = 1; life[i] = duration;
+        pos[i].set(origin.x + (Math.random() - 0.5) * spread, origin.y + (Math.random() - 0.5) * spread, origin.z + (Math.random() - 0.5) * spread);
+        vel[i].set((Math.random() - 0.5) * speed * 2, Math.random() * up + 0.5, (Math.random() - 0.5) * speed * 2);
+        rot[i].set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+        rvel[i].set((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14);
+      }
+      this._gravity = gravity;
+    },
+    update(dt) {
+      let any = false;
+      const g = this._gravity ?? 9.2;
+      for (let i = 0; i < count; i++) {
+        if (!active[i]) { dummy.scale.setScalar(0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); continue; }
+        life[i] -= dt;
+        if (life[i] <= 0) { active[i] = 0; dummy.scale.setScalar(0); dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix); continue; }
+        any = true;
+        vel[i].y -= g * dt;
+        pos[i].addScaledVector(vel[i], dt);
+        if (pos[i].y < size * 0.45) {
+          pos[i].y = size * 0.45;
+          vel[i].y = -vel[i].y * 0.38;
+          vel[i].x *= 0.72; vel[i].z *= 0.72;
+          rvel[i].multiplyScalar(0.76);
+        }
+        rot[i].x += rvel[i].x * dt; rot[i].y += rvel[i].y * dt; rot[i].z += rvel[i].z * dt;
+        dummy.position.copy(pos[i]); dummy.rotation.copy(rot[i]);
+        dummy.scale.setScalar(scale[i] * Math.min(1, life[i] * 1.2));
+        dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (!any) mesh.visible = false;
+    },
+    dispose() { geo.dispose(); mat.dispose(); },
+  };
+}
+
+// 4) أعمدة قاعة حجرية ضخمة للمشهد 4 (تُعطي مهابة سينمائية بدلاً من فراغ أسود)
+function createSanctuaryColonnade() {
+  const group = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.78, metalness: 0.14 });
+  const baseGeo = new THREE.BoxGeometry(0.92, 0.42, 0.92);
+  const colGeo = new THREE.CylinderGeometry(0.28, 0.34, 6.2, 14);
+  const capGeo = new THREE.BoxGeometry(0.86, 0.34, 0.86);
+  const beamGeo = new THREE.BoxGeometry(7.2, 0.52, 0.58);
+  for (let r = 0; r < 5; r++) {
+    const z = -1.8 - r * 2.5;
+    for (const side of [-1, 1]) {
+      const x = side * 3.15;
+      const b = new THREE.Mesh(baseGeo, stoneMat); b.position.set(x, 0.21, z);
+      const c = new THREE.Mesh(colGeo, stoneMat); c.position.set(x, 3.5, z);
+      const cap = new THREE.Mesh(capGeo, stoneMat); cap.position.set(x, 6.7, z);
+      group.add(b, c, cap);
+    }
+    const lintel = new THREE.Mesh(beamGeo, stoneMat); lintel.position.set(0, 7.05, z);
+    group.add(lintel);
+  }
+  return {
+    group,
+    dispose() { baseGeo.dispose(); colGeo.dispose(); capGeo.dispose(); beamGeo.dispose(); stoneMat.dispose(); },
+  };
+}
+
+// 5) بابان خشبيان ثقيلان بإطار نحاسي يُفتحان فعلياً للداخل في المشهد 5
+function createSanctuaryDoors() {
+  const group = new THREE.Group();
+  group.position.set(0, 0, -3.45);
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x2a1b10, roughness: 0.68, metalness: 0.12 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb98d44, roughness: 0.32, metalness: 0.88 });
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1a140f, roughness: 0.85, metalness: 0.1 });
+
+  const pillarGeo = new THREE.BoxGeometry(0.38, 4.4, 0.42);
+  const pL = new THREE.Mesh(pillarGeo, frameMat); pL.position.set(-1.38, 2.2, 0);
+  const pR = new THREE.Mesh(pillarGeo, frameMat); pR.position.set(1.38, 2.2, 0);
+  const arch = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.42, 0.48), frameMat); arch.position.set(0, 4.42, 0);
+  group.add(pL, pR, arch);
+
+  const leafGeo = new THREE.BoxGeometry(1.18, 4.18, 0.12);
+  const ringGeo = new THREE.TorusGeometry(0.11, 0.018, 8, 18);
+  const stripGeo = new THREE.BoxGeometry(1.06, 0.06, 0.14);
+
+  const buildLeaf = (dir) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(dir * 1.19, 2.09, 0);
+    const leaf = new THREE.Mesh(leafGeo, woodMat); leaf.position.x = -dir * 0.59;
+    const handle = new THREE.Mesh(ringGeo, brassMat); handle.position.set(-dir * 0.96, -0.22, 0.09);
+    const sTop = new THREE.Mesh(stripGeo, brassMat); sTop.position.set(-dir * 0.59, 1.35, 0);
+    const sBot = new THREE.Mesh(stripGeo, brassMat); sBot.position.set(-dir * 0.59, -1.35, 0);
+    pivot.add(leaf, handle, sTop, sBot);
+    return pivot;
+  };
+  const leftPivot = buildLeaf(-1);
+  const rightPivot = buildLeaf(1);
+  group.add(leftPivot, rightPivot);
+
+  return {
+    group,
+    setOpen(amount) {
+      const p = THREE.MathUtils.clamp(amount, 0, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      leftPivot.rotation.y = eased * 1.72;
+      rightPivot.rotation.y = -eased * 1.72;
+    },
+    setOpacity(op) {
+      const v = THREE.MathUtils.clamp(op, 0, 1);
+      woodMat.transparent = v < 0.99; woodMat.opacity = v;
+      brassMat.transparent = v < 0.99; brassMat.opacity = v;
+      frameMat.transparent = v < 0.99; frameMat.opacity = v;
+      group.visible = v > 0.02;
+    },
+    dispose() {
+      pillarGeo.dispose(); arch.geometry.dispose(); leafGeo.dispose(); ringGeo.dispose(); stripGeo.dispose();
+      woodMat.dispose(); brassMat.dispose(); frameMat.dispose();
+    },
+  };
 }
 
 // ===========================================================================
@@ -734,8 +705,6 @@ const statusEl = document.querySelector('#status');
 const sceneLabelEl = document.querySelector('#sceneLabel');
 const hudEl = document.querySelector('#hud');
 const overlay = document.querySelector('#overlay');
-const cinemaOverlay = document.querySelector('#cinemaOverlay');
-const filmVignette = document.querySelector('#filmVignette');
 const startVrBtn = document.querySelector('#startVrBtn');
 const startFlatBtn = document.querySelector('#startFlatBtn');
 const say = msg => { statusEl.textContent = msg; };
@@ -746,25 +715,24 @@ renderer.setSize(innerWidth, innerHeight, false);
 renderer.setClearColor(0x020408, 1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.14;
+renderer.toneMappingExposure = 1.12;
 renderer.xr.enabled = true;
 renderer.xr.setReferenceSpaceType('local-floor');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020408);
-scene.fog = new THREE.Fog(0x08101c, 9.0, 28.0);
+scene.fog = new THREE.Fog(0x09111c, 9.5, 28.0);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.56;
 pmrem.dispose();
 
-const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.05, 180);
-camera.position.set(0, 1.56, 0.02);
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.05, 180);
+camera.position.set(0, 1.58, 0.01);
 const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = true; controls.dampingFactor = 0.05; controls.enablePan = false;
-controls.minDistance = 0.05; controls.maxDistance = 3.2;
-controls.target.set(0, 1.44, -2.0); controls.update();
+controls.enableDamping = true; controls.enablePan = false;
+controls.target.set(0, 1.42, -2.0); controls.update();
 
 let spark = null;
 try {
@@ -786,10 +754,9 @@ scene.add(hemiLight, keyLight, rimLight);
 
 const shockwaves = new ShockwaveRings(); scene.add(shockwaves.group);
 const transitionFX = new TransitionOverlay(); scene.add(transitionFX.mesh);
-const cinemaLens = new CinemaLensRig(); scene.add(cinemaLens.mesh);
 
 const audio = new AudioEngine();
-const score = new CinemaScore();
+const sfx = new DramaSFX();
 const assets = new AssetManager({ onLog: say });
 assets.loadDefaultSkeleton();
 assets.preloadAll(SPZ_ROTATION_X);
@@ -797,10 +764,9 @@ assets.preloadAll(SPZ_ROTATION_X);
 const hands = new HandSystem({ renderer, scene, camera, onChainClink: i => audio.playChainClink(i) });
 
 let currentSceneId = 0, previousSceneId = 1, activeEnvSplat = null, started = false;
-let targetExposure = 1.14;
 const interactions = new InteractionManager({
   scene, camera,
-  onPause: () => { if (currentSceneId !== 'calm') transitionToScene('calm', 'dissolve', 0x122234, 0x82eedb, 0.75, 0.65); },
+  onPause: () => { if (currentSceneId !== 'calm') transitionToScene('calm', 'dissolve', 0x162436, 0x82eedb, 0.75, 0.65); },
   onHaptic: (idx, intensity, dur) => hands.pulseHaptic(idx, intensity, dur),
 });
 
@@ -816,63 +782,34 @@ function clearActiveScene() {
   while (sceneRoot.children.length > 0) sceneRoot.remove(sceneRoot.children[0]);
   sceneUpdateFn = null; sceneTriggerFn = null; sceneTime = 0;
   hands.setChainWind(new THREE.Vector3(0, 0, 0));
-}
-
-function setDesktopGrade(filterCss, vignetteCss) {
-  canvas.style.filter = filterCss;
-  filmVignette.style.background = vignetteCss;
+  renderer.toneMappingExposure = 1.12;
 }
 
 function updateHudHighlight(id) {
   const names = {
-    1: '1 — العاصفة (33s)', 2: '2 — الربيع (23s)', 3: '3 — العمر الضائع (33s)',
-    4: '4 — من ينتظرك (29s)', 5: '5 — الباب المفتوح', calm: 'هدوء — استراحة آمنة',
+    1: '1 — العاصفة (31s)', 2: '2 — الربيع (21s)', 3: '3 — العمر الضائع (33s)',
+    4: '4 — من ينتظرك (26s)', 5: '5 — الباب المفتوح', calm: 'هدوء — استراحة آمنة',
   };
   sceneLabelEl.textContent = `المشهد: ${names[id] || id}`;
   hudEl.querySelectorAll('[data-jump]').forEach(btn => btn.classList.toggle('active', String(id) === btn.dataset.jump));
 }
 
-// Cinematic floating Arabic inner-monologue whispers WITH soft halo backing & true non-drifting float
-function createWhisper(text, glowColor = '#9cc6f0', y = 1.98, z = -2.08, width = 1.56, fontSize = 40) {
+function createWhisper(text, glowColor = '#9cc6f0', y = 2.02, z = -2.05) {
   const w = createArabicTextPanel(text, {
-    width, fontSize, textColor: '#fffcf4', glowColor,
+    width: 1.48, fontSize: 38, textColor: '#f6fbff', glowColor,
     showPanel: false, opacity: 0,
   });
-  const haloMat = new THREE.SpriteMaterial({
-    map: TEX_GLOW, color: glowColor, transparent: true, opacity: 0,
-    depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const halo = new THREE.Sprite(haloMat);
-  halo.scale.set(width * 1.45, 0.56, 1);
-  halo.position.set(0, y, z - 0.08);
-  halo.renderOrder = 30;
-
-  w.mesh.position.set(0, y, z);
-  w.mesh.renderOrder = 33;
-  sceneRoot.add(halo, w.mesh);
-  registerDispose(() => { w.dispose(); haloMat.dispose(); });
-  return { panel: w, halo, haloMat, baseY: y, baseZ: z };
+  w.mesh.position.set(0, y, z); w.mesh.renderOrder = 32;
+  sceneRoot.add(w.mesh); registerDispose(() => w.dispose());
+  return { panel: w, baseY: y };
 }
 
-function updateTimedWhisper(whisper, time, start, end, headPos, haloStrength = 0.22) {
-  if (time < start || time > end) {
-    whisper.panel.setOpacity(0);
-    whisper.haloMat.opacity = 0;
-    return;
-  }
+function updateTimedWhisper(whisper, time, start, end, headPos) {
+  if (time < start || time > end) { whisper.panel.setOpacity(0); return; }
   const dur = end - start, t = time - start;
-  const fadeIn = easeOutCubic(t / 1.35);
-  const fadeOut = easeOutCubic((dur - t) / 1.5);
-  const a = Math.min(fadeIn, fadeOut);
-  whisper.panel.setOpacity(a * 0.96);
-  whisper.haloMat.opacity = a * haloStrength;
-  const bob = Math.sin(time * 0.9) * 0.022;
-  const driftZ = (t / dur - 0.5) * 0.08;
-  whisper.panel.mesh.position.y = whisper.baseY + bob;
-  whisper.panel.mesh.position.z = whisper.baseZ + driftZ;
-  whisper.halo.position.set(whisper.panel.mesh.position.x, whisper.baseY + bob, whisper.baseZ + driftZ - 0.08);
-  const s = 0.96 + fadeIn * 0.04;
-  whisper.panel.mesh.scale.setScalar(s);
+  const fade = t < 0.7 ? t / 0.7 : t > dur - 0.8 ? (dur - t) / 0.8 : 1;
+  whisper.panel.setOpacity(Math.max(0, fade) * 0.94);
+  whisper.panel.mesh.position.y = whisper.baseY + Math.sin(time * 0.9) * 0.018;
   whisper.panel.lookAtFlat(headPos);
 }
 
@@ -882,70 +819,49 @@ function makeContactShadow(radius = 0.72) {
   g.addColorStop(0, 'rgba(0,0,0,0.82)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
   const tex = new THREE.CanvasTexture(c);
-  const geo = new THREE.CircleGeometry(radius, 28).rotateX(-Math.PI / 2);
+  const geo = new THREE.CircleGeometry(radius, 24).rotateX(-Math.PI / 2);
   const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
   const m = new THREE.Mesh(geo, mat); m.renderOrder = 10;
   return { mesh: m, dispose() { geo.dispose(); mat.dispose(); tex.dispose(); } };
 }
 
 // ===========================================================================
-// SCENE 1: العاصفة (33s — Film Noir Rain, Passing Headlights, Anamorphic Lamp, Rebirth!)
+// SCENE 1: العاصفة (31s — سيارة عابرة + دورية شرطة + انقطاع كهرباء + انفجار اللمبة + شعلة + تحطيم شظايا)
 // ===========================================================================
 async function enterScene1() {
   clearActiveScene(); currentSceneId = 1; updateHudHighlight(1); say('المشهد 1: العاصفة…');
   hands.restoreChain(); interactions.setPauseButtonVisible(true);
 
   sky.mesh.visible = false; scene.background.set(0x03060c);
-  scene.fog = new THREE.FogExp2(0x060c16, 0.068);
-  scene.environmentIntensity = 0.48; targetExposure = 1.08;
-  hemiLight.color.set(0x4b6e9c); hemiLight.groundColor.set(0x090d14); hemiLight.intensity = 0.34;
+  scene.fog = new THREE.Fog(0x060b14, 10.5, 30.0); scene.environmentIntensity = 0.50;
+  hemiLight.color.set(0x4b6a94); hemiLight.groundColor.set(0x0a0d12); hemiLight.intensity = 0.34;
   keyLight.color.set(0x9abbe8); keyLight.intensity = 0.42;
-  rimLight.color.set(0x94c2f8); rimLight.intensity = 1.12;
-  cinemaLens.setMood(0x030710, 0.46);
-  setDesktopGrade(
-    'contrast(1.12) saturate(0.86) brightness(0.96)',
-    'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 36%, rgba(3,8,18,0.58) 76%, rgba(0,0,0,0.9) 100%)'
-  );
-  audio.fadeOutAll(0.8); audio.playLoop('storm', './audio/storm.mp3', 0.46, 1.2);
-  score.setMood('storm');
+  rimLight.color.set(0x88b8ef); rimLight.intensity = 1.05;
+  audio.fadeOutAll(0.8); audio.playLoop('storm', './audio/storm.mp3', 0.46, 1.0);
 
   const stormEnv = new StormEnvironment(); sceneRoot.add(stormEnv.group); registerDispose(() => stormEnv.dispose());
-  const rain = new RainSystem({ count: 1250, radius: 11.5, height: 9.8 }); sceneRoot.add(rain.group); registerDispose(() => rain.dispose());
+  const rain = new RainSystem({ count: 1200, radius: 11.5, height: 9.5 }); sceneRoot.add(rain.group); registerDispose(() => rain.dispose());
 
-  // Cinematic FX Layer: ground steam plumes + amber/steel bokeh + anamorphic streetlamp streak
-  const steam = createSteamPlumes({ count: 14, color: 0x7ba0cc, center: new THREE.Vector3(0.4, 0.25, -3.2), spreadX: 4.8, spreadZ: 2.5, opacity: 0.095 });
-  sceneRoot.add(steam.group); registerDispose(() => steam.dispose());
+  // أحداث فيزيائية ملموسة داخل الزقاق
+  const passingCar = createPassingCar(); sceneRoot.add(passingCar.group); registerDispose(() => passingCar.dispose());
+  const sirenRed = new THREE.PointLight(0xff1e2d, 0, 14, 1.4); sirenRed.position.set(-7.5, 1.6, -5.8);
+  const sirenBlue = new THREE.PointLight(0x1f6eff, 0, 14, 1.4); sirenBlue.position.set(-7.5, 1.6, -5.8);
+  sceneRoot.add(sirenRed, sirenBlue);
 
-  const stormBokeh = createBokehField({ count: 38, color: 0xffaa4d, altColor: 0x74aaff, radius: 7.5, minY: 0.6, maxY: 4.4, size: 0.56, riseSpeed: 0.03, opacity: 0.22 });
-  sceneRoot.add(stormBokeh.points); registerDispose(() => stormBokeh.dispose());
+  const flareBody = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 10).rotateZ(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3b1212, roughness: 0.6 }));
+  const flareLight = new THREE.PointLight(0xff3018, 0, 7.5, 1.3);
+  flareBody.visible = false; flareBody.position.set(-3.2, 0.03, -2.05);
+  sceneRoot.add(flareBody, flareLight);
+  registerDispose(() => { flareBody.geometry.dispose(); flareBody.material.dispose(); });
 
-  const lampFlareMat = new THREE.SpriteMaterial({
-    map: TEX_FLARE, color: 0xffc672, transparent: true, opacity: 0.55,
-    depthWrite: false, blending: THREE.AdditiveBlending,
-  });
-  const lampFlare = new THREE.Sprite(lampFlareMat);
-  lampFlare.position.set(1.23, 4.24, -3.45);
-  lampFlare.scale.set(6.8, 1.05, 1);
-  lampFlare.renderOrder = 25;
-  sceneRoot.add(lampFlare); registerDispose(() => lampFlareMat.dispose());
-
-  // Distant passing headlights sweeping through the misty storm alley (pure cinema realism!)
-  const carLight = new THREE.SpotLight(0xffe6ba, 16, 18, 0.62, 0.85, 1.2);
-  carLight.position.set(-9, 0.72, -6.4);
-  carLight.target.position.set(-2, 0.2, -3.0);
-  const carGlowMat = new THREE.SpriteMaterial({ map: TEX_FLARE, color: 0xffe1ad, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const carGlow = new THREE.Sprite(carGlowMat);
-  carGlow.position.set(-9, 0.75, -7.2); carGlow.scale.set(7.5, 1.6, 1);
-  sceneRoot.add(carLight, carLight.target, carGlow); registerDispose(() => carGlowMat.dispose());
-
-  // Dramatic full-sky golden rebirth shaft when touching the box
-  const rebirthShaft = createSoftVolumetricShaft({ topRadius: 0.35, bottomRadius: 3.4, height: 11.5, color: 0xffe8a6, opacity: 0 });
-  rebirthShaft.mesh.position.set(0, 4.8, -1.6);
-  sceneRoot.add(rebirthShaft.mesh); registerDispose(() => rebirthShaft.dispose());
+  const lampSparks = createDebrisPhysics({ count: 36, color: 0xffd278, metalness: 0.6, roughness: 0.3, size: 0.022, shape: 'shard' });
+  const drugShards = createDebrisPhysics({ count: 44, color: 0xd6d2cc, metalness: 0.2, roughness: 0.45, size: 0.055, shape: 'shard' });
+  sceneRoot.add(lampSparks.mesh, drugShards.mesh);
+  registerDispose(() => { lampSparks.dispose(); drugShards.dispose(); });
 
   let worldShake = 0;
   const lightning = new LightningSystem({
-    onThunder: () => { audio.playThunder(); score.playSubImpact(); worldShake = 0.72; cinemaLens.triggerFlash(0xd8ebff, 0.22); },
+    onThunder: () => { audio.playThunder(); worldShake = 0.78; },
     onFlash: (s, dir) => { rain.setFlash(s); stormEnv.setFlash(s, dir); },
   });
   lightning.active = true; sceneRoot.add(lightning.group); registerDispose(() => lightning.dispose());
@@ -954,603 +870,647 @@ async function enterScene1() {
   cloth.mesh.position.set(-1.58, 0, -2.55); cloth.mesh.rotation.y = 0.42;
   sceneRoot.add(cloth.mesh); registerDispose(() => cloth.dispose());
 
-  const papers = new FlyingPapers(42); sceneRoot.add(papers.mesh); registerDispose(() => papers.dispose());
-  const heroShadow = makeContactShadow(0.74); heroShadow.mesh.position.set(0, 0.002, -2.45);
+  const papers = new FlyingPapers(48); sceneRoot.add(papers.mesh); registerDispose(() => papers.dispose());
+  const heroShadow = makeContactShadow(0.68); heroShadow.mesh.position.set(0, 0.002, -3.3);
   sceneRoot.add(heroShadow.mesh); registerDispose(() => heroShadow.dispose());
 
-  // Added to sceneRoot so it is properly cleaned up on scene change!
-  const friendLight = new THREE.SpotLight(0xcbe2ff, 6.2, 10.5, 0.48, 0.7);
-  friendLight.position.set(0.9, 3.8, -0.35); friendLight.target.position.set(0, 1.12, -2.45);
-  const friendRim = new THREE.PointLight(0x7cb8ff, 3.2, 5.5); friendRim.position.set(-0.6, 1.85, -3.55);
-  sceneRoot.add(friendLight, friendLight.target, friendRim);
+  const friendLight = new THREE.SpotLight(0xc8e0ff, 5.8, 10.0, 0.48, 0.65);
+  friendLight.position.set(0.85, 3.8, -0.45); friendLight.target.position.set(0, 1.15, -2.45);
+  sceneRoot.add(friendLight, friendLight.target);
 
   let friend = null;
   assets.loadVSplatCharacter({ modelUrl: './models/myfriend.vsplat', animUrl: './models/myfriend.fbx', fallbackPose: 'broken', fallbackColor: 0xbac4cf, fallbackEmissive: 0x1e2c3d })
-    .then(ch => { if (currentSceneId !== 1) { ch.dispose(); return; } ch.object.position.set(0, 0.03, -2.45); friend = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
+    .then(ch => { if (currentSceneId !== 1) { ch.dispose(); return; } ch.object.position.set(0, 0.03, -3.3); friend = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
 
-  // Cinematic 3D Opening Film Title emerging out of the rain mist
-  const openingTitle = createWhisper('مِنَ العَاصِفَةِ… إِلَى النُّور', '#ffd796', 1.98, -2.25, 1.92, 56);
-  const w1 = createWhisper('كلُّ شيءٍ بدأ بخطوةٍ صغيرة… لم أظنُّ أنَّ الليل سيطول كلَّ هذا الطول', '#9ac8ff', 2.02, -2.05, 1.62, 36);
-  const w2 = createWhisper('أصعبُ ما في العاصفة… أنَّك تقف فيها وحدك، وتحاول ألَّا تنكسر', '#bdd7ff', 2.02, -2.05, 1.62, 36);
-  const w3 = createWhisper('لكنَّ قلبك ما زال ينبض… وطالما ينبض، فالفجر قريب', '#ffe4ad', 2.02, -2.05, 1.62, 38);
+  // سطور قصيرة خاطفة متزامنة مع الأحداث — بدون انتظار!
+  const w1 = createWhisper('لم يبدأ الأمر بالسقوط… بل بصمتٍ لم يسمعه أحد', '#9ac4f5', 2.02, -2.0);
+  const w2 = createWhisper('أنت ما زلت تقف وسط العاصفة', '#ffe2b0', 2.02, -2.0);
 
   const drug = await assets.loadDrugModel('./models/drug.glb');
   if (currentSceneId !== 1) { drug.dispose(); return; }
-  drug.object.position.set(0, 1.32, -1.0); drug.object.visible = false;
+  drug.object.position.set(0, 3.2, -1.0); drug.object.visible = false;
   sceneRoot.add(drug.object); registerDispose(() => drug.dispose());
 
-  const drugGlow = new THREE.PointLight(0xff4e4e, 0, 4.5); drugGlow.position.set(0, 1.32, -1.0); sceneRoot.add(drugGlow);
-  const drugFlareMat = new THREE.SpriteMaterial({ map: TEX_FLARE, color: 0xff6e62, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const drugFlare = new THREE.Sprite(drugFlareMat); drugFlare.position.set(0, 1.32, -1.04); drugFlare.scale.set(2.2, 0.35, 1);
-  sceneRoot.add(drugFlare); registerDispose(() => drugFlareMat.dispose());
+  const drugGlow = new THREE.PointLight(0xff4e4e, 0, 4.2); drugGlow.position.set(0, 1.32, -1.0); sceneRoot.add(drugGlow);
+  const touchLabel = createArabicTextPanel('المسها هنا', { width: 0.62, fontSize: 48, textColor: '#fff4ec', glowColor: '#ffad96', showPanel: false, opacity: 0 });
+  touchLabel.mesh.position.set(0, 0.96, -1.0); touchLabel.mesh.renderOrder = 32; sceneRoot.add(touchLabel.mesh); registerDispose(() => touchLabel.dispose());
 
-  const touchLabel = createArabicTextPanel('المسها… واكسر الصمت', { width: 0.84, fontSize: 44, textColor: '#fff6ee', glowColor: '#ffae94', showPanel: false, opacity: 0 });
-  touchLabel.mesh.position.set(0, 0.98, -1.0); touchLabel.mesh.renderOrder = 33; sceneRoot.add(touchLabel.mesh); registerDispose(() => touchLabel.dispose());
-
-  const ashBurst = new ParticleBurst({ count: 380, size: 0.058, color: 0xb2bac6, additive: false });
-  const goldBurst = new ParticleBurst({ count: 440, size: 0.072, color: 0xffe49c, additive: true });
+  const ashBurst = new ParticleBurst({ count: 360, size: 0.056, color: 0xaab2bc, additive: false });
+  const goldBurst = new ParticleBurst({ count: 400, size: 0.068, color: 0xffe296, additive: true });
   sceneRoot.add(ashBurst.points, goldBurst.points); registerDispose(() => { ashBurst.dispose(); goldBurst.dispose(); });
 
   const windVec = new THREE.Vector3(4.8, 0.35, 1.6);
   let phase = 'storm', phaseTimer = 0, hintShown = false;
+  const fired = { introPop: false, car: false, siren: false, blackout: false, bolt: false, bulbBreak: false, flare: false, drop: false };
+
   const triggerTouch = () => {
     if (phase !== 'waiting') return;
     phase = 'cracking'; phaseTimer = 0;
     interactions.hideHint(); touchLabel.setOpacity(0);
-    drugFlareMat.opacity = 0;
-    score.playSubImpact();
+    sfx.glassShatter();
     say('تتشقق العلبة… ويتوقف الزمن.');
   };
   sceneTriggerFn = () => { if (phase === 'storm') sceneTime = SCENE1_WAIT_SEC + 0.1; else if (phase === 'waiting') triggerTouch(); };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
-    if (worldShake > 0.008) {
-      worldShake = Math.max(0, worldShake - dt * 1.5);
-      sceneRoot.position.set((Math.random() - 0.5) * 0.028 * worldShake, (Math.random() - 0.5) * 0.018 * worldShake, 0);
+    if (worldShake > 0.01) {
+      worldShake = Math.max(0, worldShake - dt * 1.65);
+      sceneRoot.position.set((Math.random() - 0.5) * 0.032 * worldShake, (Math.random() - 0.5) * 0.022 * worldShake, 0);
     } else sceneRoot.position.set(0, 0, 0);
 
-    // Passing car headlights sweeping gently across the wet alley every 16 seconds
-    const carCycle = (nowSec + 6.0) % 16.0;
-    if (carCycle < 4.5 && !rain.frozen) {
-      const p = carCycle / 4.5;
-      const cx = THREE.MathUtils.lerp(-11.0, 12.0, p);
-      carLight.position.x = cx;
-      carLight.target.position.x = cx + 4.5;
-      carGlow.position.x = cx;
-      const bell = Math.sin(p * Math.PI);
-      carLight.intensity = bell * 22;
-      carGlowMat.opacity = bell * 0.42;
-    } else {
-      carLight.intensity = 0;
-      carGlowMat.opacity = 0;
+    // 0.6s — شرر كهربائي عند اشتعال مصباح الشارع
+    if (sceneTime >= 0.6 && !fired.introPop) {
+      fired.introPop = true;
+      sfx.electricPop();
+      lampSparks.burst(new THREE.Vector3(1.23, 4.2, -3.45), { speed: 2.2, up: 0.8, countUse: 24, duration: 2.2 });
     }
+    // 3.5s -> 7.0s — سيارة سيدان حقيقية تندفع عبر الزقاق المبلل
+    if (sceneTime >= 3.5 && !fired.car) { fired.car = true; sfx.carPassBy(); passingCar.group.visible = true; }
+    if (sceneTime >= 3.5 && sceneTime <= 7.2 && !rain.frozen) {
+      const p = (sceneTime - 3.5) / 3.7;
+      passingCar.group.position.set(THREE.MathUtils.lerp(-14, 15, p), 0, -5.2);
+      worldShake = Math.max(worldShake, Math.sin(p * Math.PI) * 0.25);
+    } else passingCar.group.visible = false;
 
-    const gust = 0.85 + 0.6 * Math.sin(nowSec * 0.92) + 0.35 * Math.sin(nowSec * 2.5);
+    // 8.2s -> 13.0s — وميض سيارة شرطة/إسعاف بعيدة
+    if (sceneTime >= 8.2 && !fired.siren) { fired.siren = true; sfx.distantSiren(); }
+    if (sceneTime >= 8.2 && sceneTime <= 13.2 && !rain.frozen) {
+      const env = Math.sin(((sceneTime - 8.2) / 5.0) * Math.PI);
+      const redOn = Math.floor(nowSec * 5.2) % 2 === 0;
+      sirenRed.intensity = redOn ? env * 14 : 0;
+      sirenBlue.intensity = !redOn ? env * 14 : 0;
+    } else { sirenRed.intensity = 0; sirenBlue.intensity = 0; }
+
+    // 13.8s — صاعقة قريبة + انقطاع كهرباء لحظي
+    if (sceneTime >= 13.8 && !fired.bolt) {
+      fired.bolt = true;
+      lightning.trigger();
+      worldShake = 1.0;
+      sfx.electricPop();
+    }
+    if (sceneTime >= 14.0 && sceneTime <= 15.0) stormEnv.setIntensity(0.05);
+    else if (sceneTime < 19.6) stormEnv.setIntensity(1.0);
+
+    // 15.5s -> 22s — الصديق يتقدم نحو الكشاف وسط ريح شديدة
+    const gustMul = sceneTime >= 15.0 && sceneTime <= 21.0 ? 1.85 : 1.0;
+    const friendZ = THREE.MathUtils.lerp(-3.3, -2.28, THREE.MathUtils.clamp((sceneTime - 15.2) / 6.5, 0, 1));
+    if (friend) friend.object.position.z = friendZ;
+    heroShadow.mesh.position.z = friendZ;
+    friendLight.target.position.set(0, 1.15, friendZ);
+
+    // 19.6s — انفجار لمبة الشارع بالكامل!
+    if (sceneTime >= 19.6 && !fired.bulbBreak) {
+      fired.bulbBreak = true;
+      sfx.glassShatter(); sfx.electricPop();
+      lampSparks.burst(new THREE.Vector3(1.23, 4.2, -3.45), { speed: 3.1, up: 1.4, countUse: 36, duration: 2.8 });
+      worldShake = 0.65;
+    }
+    if (sceneTime >= 19.6 && phase === 'storm') stormEnv.setIntensity(0.0);
+
+    // 22.8s — شعلة طوارئ حمراء تتدحرج عبر الأسفلت نحو الصديق
+    if (sceneTime >= 22.8 && !fired.flare) { fired.flare = true; flareBody.visible = true; sfx.windGust(2.2, 0.25); }
+    if (sceneTime >= 22.8 && !rain.frozen) {
+      const fp = THREE.MathUtils.clamp((sceneTime - 22.8) / 3.2, 0, 1);
+      const fx = THREE.MathUtils.lerp(-3.6, -0.55, 1 - Math.pow(1 - fp, 2));
+      flareBody.position.set(fx, 0.03, -2.05);
+      flareBody.rotation.y += dt * (1 - fp) * 14;
+      flareLight.position.set(fx, 0.28, -2.05);
+      flareLight.intensity = 5.5 + Math.sin(nowSec * 24) * 1.4;
+    } else if (rain.frozen) flareLight.intensity = 0;
+
+    // 28.0s — تباطؤ الزمن وصوت سقوط مكتوم قبل ظهور العلبة
+    if (sceneTime >= 28.0 && !fired.drop) { fired.drop = true; sfx.bassFreezeStop(); audio.playHeartbeat(0.65); }
+
+    const gust = (0.85 + 0.6 * Math.sin(nowSec * 0.92) + 0.35 * Math.sin(nowSec * 2.5)) * gustMul;
     windVec.set(4.8 * gust, 0.35 * gust, 1.75 * gust); hands.setChainWind(windVec);
     stormEnv.update(nowSec, dt, rain.frozen); rain.update(dt, nowSec, headPos); lightning.update(dt);
-    steam.update(dt, nowSec); stormBokeh.update(dt, nowSec); rebirthShaft.update(nowSec);
     cloth.update(dt, nowSec, windVec); papers.update(dt, nowSec, windVec, rain.frozen);
     friend?.update(dt); ashBurst.update(dt); goldBurst.update(dt);
-    lampFlareMat.opacity = 0.48 + 0.14 * Math.sin(nowSec * 19.0) * Math.sin(nowSec * 5.2);
+    lampSparks.update(dt); drugShards.update(dt);
 
-    updateTimedWhisper(openingTitle, sceneTime, 0.8, 5.2, headPos, 0.32);
-    updateTimedWhisper(w1, sceneTime, 5.8, 13.0, headPos, 0.18);
-    updateTimedWhisper(w2, sceneTime, 14.4, 21.8, headPos, 0.18);
-    updateTimedWhisper(w3, sceneTime, 23.4, 31.8, headPos, 0.28);
+    updateTimedWhisper(w1, sceneTime, 7.6, 13.4, headPos);
+    updateTimedWhisper(w2, sceneTime, 24.0, 29.8, headPos);
 
     if (phase === 'storm') {
       if (sceneTime >= SCENE1_WAIT_SEC) {
-        phase = 'waiting'; phaseTimer = 0; drug.object.visible = true;
-        audio.playHeartbeat(0.5);
+        phase = 'waiting'; phaseTimer = 0;
+        drug.object.visible = true; drug.object.position.set(0, 2.5, -1.0);
         say('المشهد 1: المس العلبة أمامك.');
       }
     } else if (phase === 'waiting') {
       phaseTimer += dt;
-      drug.object.position.y = 1.32 + Math.sin(nowSec * 2.1) * 0.032;
-      drug.object.rotation.y += dt * 0.62;
-      const pulse = 0.5 + 0.5 * Math.sin(nowSec * 4.2);
-      drugGlow.intensity = 1.9 + pulse * 0.9;
-      drugFlareMat.opacity = 0.24 + pulse * 0.22;
-      friendLight.color.lerp(new THREE.Color(0xffd0be), dt * 0.4);
-      touchLabel.setOpacity(Math.min(1, phaseTimer * 1.5));
-      touchLabel.lookAtFlat(headPos);
+      const targetY = 1.32 + Math.sin(nowSec * 2.1) * 0.03;
+      drug.object.position.y = THREE.MathUtils.lerp(drug.object.position.y, targetY, Math.min(1, dt * 6.5));
+      drug.object.rotation.y += dt * 0.72;
+      drugGlow.intensity = 2.0 + Math.sin(nowSec * 4.5) * 0.7;
+      friendLight.color.lerp(new THREE.Color(0xffcbb8), dt * 0.4);
+      touchLabel.setOpacity(Math.min(1, phaseTimer * 1.8)); touchLabel.lookAtFlat(headPos);
       const touch = interactions.checkTouch(pointers, drug.object.position, 0.28);
-      if (touch.hit) { if (touch.pointer?.index >= 0) hands.pulseHaptic(touch.pointer.index, 0.5, 120); triggerTouch(); }
+      if (touch.hit) { if (touch.pointer?.index >= 0) hands.pulseHaptic(touch.pointer.index, 0.45, 110); triggerTouch(); }
       else if (!hintShown && phaseTimer >= 30.0) { hintShown = true; interactions.showHint('على مهلك… مدّ يدك حين تكون مستعداً والمس العلبة.', new THREE.Vector3(0, 0.78, -1.04)); }
     } else if (phase === 'cracking') {
       phaseTimer += dt;
       drug.object.position.x = (Math.random() - 0.5) * 0.04;
       drug.object.scale.multiplyScalar(1 + dt * 0.28);
-      targetExposure = 0.85;
-      if (phaseTimer >= 0.40) {
+      if (phaseTimer >= 0.34) {
+        const origin = drug.object.position.clone();
         drug.object.visible = false; drugGlow.intensity = 0;
-        ashBurst.emit({ origin: drug.object.position, spread: 0.30, color: 0xb2bac6, wind: new THREE.Vector3(3.8, 0.45, 0.9), lift: 0.35, speed: 0.95, duration: 3.0 });
-        rain.frozen = true; lightning.active = false;
-        audio.fadeOut('storm', 0.16);
+        drugShards.burst(origin, { speed: 2.8, up: 2.2, gravity: 7.5, duration: 3.0 });
+        ashBurst.emit({ origin, spread: 0.28, color: 0xaab2bc, wind: new THREE.Vector3(3.8, 0.45, 0.9), lift: 0.35, speed: 0.9, duration: 3.0 });
+        rain.frozen = true; lightning.active = false; audio.fadeOut('storm', 0.16);
         phase = 'frozen'; phaseTimer = 0;
       }
     } else if (phase === 'frozen') {
-      phaseTimer += dt;
-      const p = clamp01(phaseTimer / 0.88);
-      rain.setGoldenFreeze(p);
-      stormBokeh.setColorMix(0xffdf8c, 0xfff5d4);
-      if (phaseTimer >= 0.95) {
+      phaseTimer += dt; rain.setGoldenFreeze(THREE.MathUtils.clamp(phaseTimer / 0.8, 0, 1));
+      if (phaseTimer >= 0.92) {
         shockwaves.fire(drug.object.position.clone(), 0xffe496);
-        goldBurst.emit({ origin: drug.object.position, spread: 0.55, color: 0xffe8a0, lift: 1.0, speed: 3.4, duration: 2.4 });
-        cinemaLens.triggerFlash(0xffe9ad, 0.58);
-        audio.playChime(0.45); score.playSwell('hope');
-        targetExposure = 1.48;
-        phase = 'rebirth'; phaseTimer = 0;
+        goldBurst.emit({ origin: drug.object.position, spread: 0.45, color: 0xffe8a0, lift: 0.9, speed: 3.2, duration: 2.2 });
+        audio.playChime(0.45); phase = 'rebirth'; phaseTimer = 0;
       }
     } else if (phase === 'rebirth') {
-      phaseTimer += dt; const p = clamp01(phaseTimer / 1.8);
+      phaseTimer += dt; const p = THREE.MathUtils.clamp(phaseTimer / 1.7, 0, 1);
       stormEnv.setRebirth(p); rain.setGoldenFreeze(1); rain.setIntensity(1 - p * 0.65); papers.setIntensity(1 - p);
-      rebirthShaft.setOpacity(p * 0.36);
-      if (phaseTimer >= 0.78 && !trans.active) transitionToScene(2, 'lightwave', 0xffe099, 0xfff9e2, 0.95, 0.95);
+      if (phaseTimer >= 0.72 && !trans.active) transitionToScene(2, 'lightwave', 0xffe099, 0xfff8dc, 0.9, 0.88);
     }
   };
 }
 
 // ===========================================================================
-// SCENE 2: الربيع (23s — Makoto Shinkai Golden Hour, Rolling Hills, Bokeh, Color Drain)
+// SCENE 2: الربيع (21s — إزالة العشب العائم + سرب طيور V + ظلال غيوم + انهيار الطقس + سقوط جدار!)
 // ===========================================================================
 async function enterScene2() {
   clearActiveScene(); currentSceneId = 2; updateHudHighlight(2); say('المشهد 2: الربيع — نورٌ وأمل.');
   interactions.setPauseButtonVisible(true);
 
   sky.mesh.visible = true; scene.background.set(0x78b8e4);
-  scene.fog = new THREE.FogExp2(0xf6dfb8, 0.032);
-  scene.environmentIntensity = 1.0; targetExposure = 1.18;
-  sky.setColors(0x4c96d8, 0xffe4b2);
-  hemiLight.color.set(0xfff4da); hemiLight.groundColor.set(0x74995c); hemiLight.intensity = 1.12;
-  keyLight.color.set(0xffdc92); keyLight.intensity = 1.56;
-  rimLight.color.set(0xffecc0); rimLight.intensity = 0.58;
-  cinemaLens.setMood(0x281e0e, 0.22);
-  setDesktopGrade(
-    'contrast(1.06) saturate(1.16) brightness(1.04)',
-    'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 48%, rgba(42,26,8,0.28) 82%, rgba(16,10,4,0.58) 100%)'
-  );
-  audio.fadeOutAll(0.8); audio.playLoop('spring', './audio/spring.mp3', 0.44, 1.4);
-  score.setMood('spring');
+  scene.fog = new THREE.Fog(0xf5dfbe, 12.0, 36.0); scene.environmentIntensity = 0.96;
+  sky.setColors(0x529bd6, 0xffe2b0);
+  hemiLight.color.set(0xfff1d6); hemiLight.groundColor.set(0x759962); hemiLight.intensity = 1.08;
+  keyLight.color.set(0xffda94); keyLight.intensity = 1.48; rimLight.color.set(0xffe7b8); rimLight.intensity = 0.5;
+  audio.fadeOutAll(0.8); audio.playLoop('spring', './audio/spring.mp3', 0.44, 1.2);
 
-  const meadow = new THREE.Mesh(new THREE.CircleGeometry(24, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4b7841, roughness: 0.92 }));
+  const meadow = new THREE.Mesh(new THREE.CircleGeometry(24, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4b7841, roughness: 0.92 }));
   sceneRoot.add(meadow); registerDispose(() => { meadow.geometry.dispose(); meadow.material.dispose(); });
 
-  const hills = createRollingHillsRing({ radius: 20.5, color: 0x5c7c4f, height: 4.8 });
-  sceneRoot.add(hills.mesh); registerDispose(() => hills.dispose());
+  const springAtmo = new SpringAtmosphere();
+  sceneRoot.add(springAtmo.group);
+  registerDispose(() => springAtmo.dispose());
 
+  // إخفاء العشب العائم فوراً عندما يحمّل ملف spring.spz الحقيقي!
   assets.loadSplat('./models/spring.spz', { rotationX: SPZ_ROTATION_X.spring }).then(env => {
     if (!env || currentSceneId !== 2) return;
-    activeEnvSplat = env; env.setOpacity(1); meadow.visible = false; hills.setOpacity(0.32); sceneRoot.add(env.object);
+    activeEnvSplat = env; env.setOpacity(1);
+    meadow.visible = false;
+    if (springAtmo.grass) springAtmo.grass.visible = false; // ZERO floating cones!
+    sceneRoot.add(env.object);
   });
 
-  // Low golden-hour sun disc + horizontal anamorphic sunbeam flare
-  const sunGlowMat = new THREE.SpriteMaterial({ map: TEX_GLOW, color: 0xfff0c0, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
-  const sunGlow = new THREE.Sprite(sunGlowMat); sunGlow.position.set(-7.5, 5.2, -16.5); sunGlow.scale.set(11.0, 11.0, 1); sunGlow.renderOrder = -8;
-  const sunFlareMat = new THREE.SpriteMaterial({ map: TEX_FLARE, color: 0xffe49e, transparent: true, opacity: 0.48, depthWrite: false, blending: THREE.AdditiveBlending });
-  const sunFlare = new THREE.Sprite(sunFlareMat); sunFlare.position.set(-7.5, 5.2, -16.2); sunFlare.scale.set(24.0, 2.8, 1); sunFlare.renderOrder = -7;
-  sceneRoot.add(sunGlow, sunFlare); registerDispose(() => { sunGlowMat.dispose(); sunFlareMat.dispose(); });
+  // سرب طيور ثلاثي الأبعاد حقيقي يطير فوق السماء ويهرب عند الرعد
+  const flock = createBirdFlock({ count: 16, color: 0x161b22, wingSpan: 0.46 });
+  sceneRoot.add(flock.group); registerDispose(() => flock.dispose());
 
-  const springAtmo = new SpringAtmosphere(); sceneRoot.add(springAtmo.group); registerDispose(() => springAtmo.dispose());
-  const springBokeh = createBokehField({ count: 52, color: 0xffe9aa, altColor: 0xffffff, radius: 8.5, minY: 0.6, maxY: 4.2, size: 0.44, riseSpeed: 0.08, opacity: 0.34 });
-  sceneRoot.add(springBokeh.points); registerDispose(() => springBokeh.dispose());
-  const ribbons = createLightRibbons({ count: 4, radius: 2.9, color: 0xffeeb5, opacity: 0.16, speed: 0.24 });
-  sceneRoot.add(ribbons.group); registerDispose(() => ribbons.dispose());
-
-  const butterflies = new ButterflySystem(10); butterflies.resetHero(); sceneRoot.add(butterflies.group); registerDispose(() => butterflies.dispose());
+  const butterflies = new ButterflySystem(10); butterflies.resetHero();
+  sceneRoot.add(butterflies.group); registerDispose(() => butterflies.dispose());
   const petals = new PetalSystem(300); sceneRoot.add(petals.mesh); registerDispose(() => petals.dispose());
+  const autumnLeaves = new FlyingPapers(24); sceneRoot.add(autumnLeaves.mesh); autumnLeaves.setIntensity(0);
+  registerDispose(() => autumnLeaves.dispose());
 
-  const w1 = createWhisper('أتذكر؟ هكذا كان طعمُ الصباح… قبل أن تسرق العتمةُ ألوانه', '#ffe49e', 1.92, -1.9, 1.62, 38);
-  const w2 = createWhisper('العالمُ لم يَمُت يوماً… كنت فقط تنظر إليه من خلف نافذةٍ مبلَّلة بالدمع', '#fff2c2', 1.92, -1.9, 1.66, 36);
-  const w3 = createWhisper('لكنَّ الذكريات… توجع أحياناً قبل أن تشفي', '#d0d8e6', 1.92, -1.9, 1.48, 38);
+  // جدار خرساني يبدأ بالهبوط فعلياً من السماء في آخر 2.2 ثانية لينقلك إلى المشهد 3!
+  const dropWallGeo = new THREE.BoxGeometry(10, 4.2, 0.28);
+  const dropWallMat = new THREE.MeshStandardMaterial({ color: 0x2a2e34, roughness: 0.9, metalness: 0.1 });
+  const dropWall = new THREE.Mesh(dropWallGeo, dropWallMat);
+  dropWall.position.set(0, 7.5, -2.5); dropWall.visible = false;
+  sceneRoot.add(dropWall); registerDispose(() => { dropWallGeo.dispose(); dropWallMat.dispose(); });
 
-  sceneTriggerFn = () => { if (!trans.active) transitionToScene(3, 'melt', 0x14161c, 0xff9b4a, 0.95, 0.85); };
+  const w1 = createWhisper('أتذكر طعم الصباح قبل العتمة؟', '#ffe299', 1.92, -1.9);
+
+  const fired = { birds: false, wind2: false, thunder: false, panic: false, wallDrop: false };
+  const birdCenter = new THREE.Vector3(), birdLook = new THREE.Vector3();
+
+  sceneTriggerFn = () => { if (!trans.active) transitionToScene(3, 'melt', 0x16181e, 0xff9b4a, 0.95, 0.85); };
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
     springAtmo.update(dt, nowSec, hands.getHandPositions());
-    springBokeh.update(dt, nowSec);
-    ribbons.update(dt, nowSec);
     butterflies.update(dt, nowSec, pointers);
     petals.update(dt, nowSec, hands.getHandPositions());
+    autumnLeaves.update(dt, nowSec, new THREE.Vector3(sceneTime > 12 ? -5.5 : 4.2, 0.4, 1.8), false);
 
-    updateTimedWhisper(w1, sceneTime, 1.8, 8.6, headPos, 0.26);
-    updateTimedWhisper(w2, sceneTime, 9.8, 17.0, headPos, 0.24);
-    updateTimedWhisper(w3, sceneTime, 17.8, 22.0, headPos, 0.16);
+    // 2.0s -> 11.0s — سرب الطيور يعبر السماء في تشكيل V
+    if (sceneTime >= 2.0 && !fired.birds) { fired.birds = true; sfx.birdWingBurst(); }
+    if (sceneTime >= 2.0 && sceneTime <= 17.5) {
+      const bp = (sceneTime - 2.0) / 10.5;
+      birdCenter.set(THREE.MathUtils.lerp(-14, 14, bp), 4.6 + Math.sin(bp * Math.PI) * 1.1, THREE.MathUtils.lerp(-10, -4.5, bp));
+      birdLook.set(birdCenter.x + 5, birdCenter.y, birdCenter.z + 1);
+      const panic = sceneTime > 13.0 ? (sceneTime - 13.0) * 0.45 : 0;
+      flock.updateFormation(nowSec, birdCenter, birdLook, panic);
+    } else flock.group.visible = false;
 
-    if (sceneTime >= SCENE2_DURATION_SEC - 4.5) {
-      const drainP = clamp01((sceneTime - (SCENE2_DURATION_SEC - 4.5)) / 3.8);
+    // 5.5s -> 10.5s — ظلال غيوم تتحرك فوق الإضاءة الطبيعية
+    const cloudPass = sceneTime >= 5.5 && sceneTime <= 11.0 ? Math.sin(((sceneTime - 5.5) / 5.5) * Math.PI) : 0;
+    keyLight.intensity = THREE.MathUtils.lerp(1.48, 0.78, cloudPass);
+
+    // 9.5s — موجة رياح وأوراق تعبر حولك
+    if (sceneTime >= 9.5 && !fired.wind2) { fired.wind2 = true; sfx.windGust(2.8, 0.24); }
+    autumnLeaves.setIntensity(sceneTime >= 9.5 ? Math.min(1, (sceneTime - 9.5) / 1.4) : 0);
+
+    // 13.0s — رعد مفاجئ يشتت الطيور ويبدأ سحب الألوان
+    if (sceneTime >= 13.0 && !fired.thunder) {
+      fired.thunder = true;
+      audio.playThunder(); sfx.birdWingBurst(); sfx.windGust(3.2, 0.34);
+    }
+
+    updateTimedWhisper(w1, sceneTime, 2.5, 7.6, headPos);
+
+    if (sceneTime >= 13.2) {
+      const drainP = THREE.MathUtils.clamp((sceneTime - 13.2) / 5.2, 0, 1);
       springAtmo.setDesaturate(drainP);
-      springBokeh.setOpacity(0.34 * (1 - drainP));
-      ribbons.setOpacity(0.16 * (1 - drainP));
-      sunFlareMat.opacity = 0.48 * (1 - drainP);
-      sunGlowMat.opacity = 0.9 * (1 - drainP * 0.75);
-      hills.setColor(new THREE.Color(0x5c7c4f).lerp(new THREE.Color(0x282b31), drainP));
-      sky.setColors(
-        new THREE.Color(0x4c96d8).lerp(new THREE.Color(0x1f232c), drainP),
-        new THREE.Color(0xffe4b2).lerp(new THREE.Color(0x32353d), drainP)
-      );
-      scene.fog.color.set(0xf6dfb8).lerp(new THREE.Color(0x1d2028), drainP);
-      targetExposure = THREE.MathUtils.lerp(1.18, 0.88, drainP);
-      cinemaLens.setMood(0x161820, 0.22 + drainP * 0.34);
-      setDesktopGrade(
-        `contrast(${1.06 + drainP * 0.12}) saturate(${Math.max(0.18, 1.16 - drainP * 0.98)}) brightness(${1.04 - drainP * 0.18})`,
-        'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 38%, rgba(18,20,28,0.52) 78%, rgba(0,0,0,0.88) 100%)'
-      );
-      petals.melting = drainP > 0.3;
-      if (sceneTime >= SCENE2_DURATION_SEC - 1.2 && !trans.active) transitionToScene(3, 'melt', 0x14161c, 0xff9b4a, 1.0, 0.85);
+      sky.setColors(new THREE.Color(0x529bd6).lerp(new THREE.Color(0x1b1e26), drainP), new THREE.Color(0xffe2b0).lerp(new THREE.Color(0x282b34), drainP));
+      scene.fog.color.set(0xf5dfbe).lerp(new THREE.Color(0x1a1c24), drainP);
+      hemiLight.intensity = THREE.MathUtils.lerp(1.08, 0.35, drainP);
+      petals.melting = drainP > 0.25;
+      butterflies.setOpacity(Math.max(0, 1 - drainP * 1.4));
+    }
+
+    // 18.2s — هبوط جدار خرساني فعلي من الأعلى ينهي الربيع بعنف سينمائي
+    if (sceneTime >= 18.2) {
+      if (!fired.wallDrop) { fired.wallDrop = true; dropWall.visible = true; audio.playHydraulicSlam(); }
+      const wp = Math.min(1, (sceneTime - 18.2) / 1.8);
+      dropWall.position.y = THREE.MathUtils.lerp(7.5, 2.0, wp * wp);
+      if (sceneTime >= SCENE2_DURATION_SEC - 0.9 && !trans.active) {
+        transitionToScene(3, 'melt', 0x16181e, 0xff9b4a, 0.9, 0.85);
+      }
     }
   };
 }
 
 // ===========================================================================
-// SCENE 3: العمر الضائع (33s — Visceral Concrete Vault, Skylight Shaft, Sparks, Heartbreak Reassembly!)
+// SCENE 3: العمر الضائع (33s — إصلاح Glitch الساعات + كل frame1..12 + ركام وشرار + 5 انقباضات)
 // ===========================================================================
 async function enterScene3() {
-  clearActiveScene(); currentSceneId = 3; updateHudHighlight(3); say('المشهد 3: العمر الضائع…');
+  clearActiveScene(); currentSceneId = 3; updateHudHighlight(3); say('المشهد 3: العمر الضائع — جاري تحميل جميع الإطارات…');
   interactions.setPauseButtonVisible(true);
 
-  sky.mesh.visible = true; scene.background.set(0x121419);
-  scene.fog = new THREE.FogExp2(0x151820, 0.085);
-  scene.environmentIntensity = 0.44; targetExposure = 1.06;
-  sky.setColors(0x101218, 0x1f222a);
-  hemiLight.color.set(0xbfcad8); hemiLight.groundColor.set(0x1a1d22); hemiLight.intensity = 0.32;
-  keyLight.color.set(0xdbe3ee); keyLight.intensity = 0.38; rimLight.intensity = 0.24;
-  cinemaLens.setMood(0x0c0e14, 0.50);
-  setDesktopGrade(
-    'contrast(1.18) saturate(0.62) brightness(0.92)',
-    'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 30%, rgba(10,12,18,0.68) 74%, rgba(0,0,0,0.94) 100%)'
-  );
+  sky.mesh.visible = true; scene.background.set(0x14161c);
+  scene.fog = new THREE.Fog(0x171a20, 6.5, 20.0); scene.environmentIntensity = 0.46;
+  sky.setColors(0x12141a, 0x20232a);
+  hemiLight.color.set(0xbfcad8); hemiLight.groundColor.set(0x1d2026); hemiLight.intensity = 0.34;
+  keyLight.color.set(0xdbe3ee); keyLight.intensity = 0.4; rimLight.intensity = 0.25;
   audio.fadeOutAll(0.8);
-  score.setMood('vault');
 
   const room = new ShrinkingRoom({ startRadius: 4.6, minRadius: 1.62, height: 3.6 });
   sceneRoot.add(room.group); registerDispose(() => room.dispose());
 
-  // Diagonal cracked skylight beam slicing down onto the center photo
-  const skylight = createSoftVolumetricShaft({ topRadius: 0.28, bottomRadius: 1.75, height: 5.2, color: 0xe6d4b8, opacity: 0.16 });
-  skylight.mesh.position.set(-0.35, 2.25, -1.25); skylight.mesh.rotation.z = -0.22;
-  sceneRoot.add(skylight.mesh); registerDispose(() => skylight.dispose());
-
-  // Plaster & spark bursts fired on each hydraulic wall slam
-  const slamSparks = new ParticleBurst({ count: 240, size: 0.048, color: 0xffc680, additive: true });
-  const photoGoldBurst = new ParticleBurst({ count: 380, size: 0.068, color: 0xffe49c, additive: true });
-  sceneRoot.add(slamSparks.points, photoGoldBurst.points);
-  registerDispose(() => { slamSparks.dispose(); photoGoldBurst.dispose(); });
+  // حطام خرسانة + شرارات تهبط من السقف مع كل ضربة جدار
+  const rubble = createDebrisPhysics({ count: 52, color: 0x52565c, metalness: 0.08, roughness: 0.95, size: 0.075, shape: 'chunk' });
+  const railSparks = createDebrisPhysics({ count: 36, color: 0xffd07a, metalness: 0.8, roughness: 0.25, size: 0.02, shape: 'shard' });
+  sceneRoot.add(rubble.mesh, railSparks.mesh);
+  registerDispose(() => { rubble.dispose(); railSparks.dispose(); });
 
   const clocks = new FloatingClocks(6); sceneRoot.add(clocks.group); registerDispose(() => clocks.dispose());
+  // تتبع زاوية الساعات يدوياً لتجنّب Glitch القفز الخلفي عند تغير raceSpeed!
+  const clockState = clocks.items.map(() => ({ h: Math.random() * 6.28, m: Math.random() * 6.28, s: Math.random() * 6.28 }));
+
   const calendars = new FallingCalendarPages(36); sceneRoot.add(calendars.group); registerDispose(() => calendars.dispose());
 
-  const w1 = createWhisper('كم عاماً مرَّ بين دقَّةِ ساعةٍ وأخرى… وأنت تعد نفسك بأنَّ غداً سيكون أسهل؟', '#ffcca0', 2.15, -1.32, 1.56, 34);
-  const w2 = createWhisper('كلُّ جدارٍ يضيق حولك… كان في الحقيقة خوفك من أن تتأخر', '#ffe0b8', 2.15, -1.32, 1.54, 35);
-  const w3 = createWhisper('هناك صورةٌ واحدةٌ ما زالت تحفظ ملامحك الحقيقية…', '#ffefc4', 2.15, -1.32, 1.54, 36);
-  const wAfter = createWhisper('انظر إليهم… لم يتخلَّوا عنك يوماً', '#ffe5a4', 2.22, -1.30, 1.48, 42);
-
-  const manifest = await assets.loadPictureManifest();
+  const baseManifest = await assets.loadPictureManifest();
   if (currentSceneId !== 3) return;
+  const allFrameUrls = await expandPictureList(baseManifest.frames || [], 'frame', 12);
+  if (currentSceneId !== 3) return;
+  say(`المشهد 3: تم العثور على ${allFrameUrls.length} إطار.`);
 
   const cableMat = new THREE.MeshBasicMaterial({ color: 0x3b4048, transparent: true, opacity: 0 });
-  const cableGeo = new THREE.CylinderGeometry(0.005, 0.005, 2.2, 5);
+  const cableGeo = new THREE.CylinderGeometry(0.006, 0.006, 2.8, 5);
   registerDispose(() => { cableGeo.dispose(); cableMat.dispose(); });
 
+  // تحميل كل frame1..frameN وعرضها بتسلسل ديناميكي سريع دون تفويت أي صورة!
   const frameItems = [];
-  for (let i = 0; i < manifest.frames.length; i++) {
-    const tex = await assets.loadTextureSafe(manifest.frames[i], 'frame', `لحظة ${i + 1}`);
+  for (let i = 0; i < allFrameUrls.length; i++) {
+    const tex = await assets.loadTextureSafe(allFrameUrls[i], 'frame', `لحظة ${i + 1}`);
     if (currentSceneId !== 3) return;
     const fg = new THREE.Group();
-    const borderMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.35, metalness: 0.65, transparent: true, opacity: 0 });
-    const borderGeo = new THREE.BoxGeometry(0.84, 0.64, 0.048);
+    const borderMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.35, metalness: 0.68, transparent: true, opacity: 0 });
+    const borderGeo = new THREE.BoxGeometry(0.84, 0.64, 0.045);
     const picMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false });
     const picGeo = new THREE.PlaneGeometry(0.74, 0.54);
-    const picMesh = new THREE.Mesh(picGeo, picMat); picMesh.position.z = 0.026;
-    const cable = new THREE.Mesh(cableGeo, cableMat); cable.position.set(0, 1.4, 0);
-    const projShaft = createSoftVolumetricShaft({ topRadius: 0.14, bottomRadius: 0.72, height: 2.35, color: 0xffe4b8, opacity: 0 });
-    projShaft.mesh.position.set(0, 0.65, 0.25); projShaft.mesh.rotation.x = 0.2;
-    fg.add(new THREE.Mesh(borderGeo, borderMat), picMesh, cable, projShaft.mesh); fg.renderOrder = 22;
+    const picMesh = new THREE.Mesh(picGeo, picMat); picMesh.position.z = 0.025;
+    const cable = new THREE.Mesh(cableGeo, cableMat); cable.position.set(0, 1.72, 0);
+    fg.add(new THREE.Mesh(borderGeo, borderMat), picMesh, cable); fg.renderOrder = 22;
 
-    const spread = Math.min(1.68, Math.max(0.7, (manifest.frames.length - 1) * 0.68));
-    const angle = manifest.frames.length === 1 ? 0 : -spread * 0.5 + (i / (manifest.frames.length - 1)) * spread;
-    fg.position.set(Math.sin(angle) * 1.35, 1.5 + (i % 2) * 0.14, -Math.cos(angle) * 1.35);
+    // توزيع متبادل على قوس واضح أمامك
+    const lane = i % 3 === 0 ? 0 : (i % 3 === 1 ? -1 : 1);
+    const targetX = lane * 0.62;
+    const targetY = 1.48 + (i % 2) * 0.14;
+    const targetZ = -1.32 - (Math.abs(lane) * 0.12);
+    fg.position.set(targetX, 3.85, targetZ);
     sceneRoot.add(fg);
-    frameItems.push({ group: fg, picMat, borderMat, projShaft, phase: i * 1.3, baseY: fg.position.y });
-    registerDispose(() => { borderGeo.dispose(); borderMat.dispose(); picGeo.dispose(); picMat.dispose(); projShaft.dispose(); });
+    frameItems.push({ group: fg, picMat, borderMat, targetX, targetY, targetZ, dropped: false, phase: i * 1.15 });
+    registerDispose(() => { borderGeo.dispose(); borderMat.dispose(); picGeo.dispose(); picMat.dispose(); });
   }
 
-  const familyTex = await assets.loadTextureSafe(manifest.family, 'family', 'العائلة');
+  const familyTex = await assets.loadTextureSafe(baseManifest.family, 'family', 'العائلة');
   if (currentSceneId !== 3) return;
-  const familyPhoto = new ShreddedPhoto(familyTex, { width: 1.3, height: 0.98, count: 28 });
+  const familyPhoto = new ShreddedPhoto(familyTex, { width: 1.28, height: 0.96, count: 28 });
   familyPhoto.group.position.set(0, 1.54, -1.36); familyPhoto.group.visible = false;
   sceneRoot.add(familyPhoto.group); registerDispose(() => familyPhoto.dispose());
 
-  // Warm sacred halo glow behind the family photo as it reunites
-  const photoHaloMat = new THREE.SpriteMaterial({ map: TEX_GLOW, color: 0xffd98a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const photoHalo = new THREE.Sprite(photoHaloMat); photoHalo.position.set(0, 1.54, -1.52); photoHalo.scale.set(3.2, 2.5, 1); photoHalo.renderOrder = 18;
-  sceneRoot.add(photoHalo); registerDispose(() => photoHaloMat.dispose());
-
-  const touchLabel = createArabicTextPanel('المس الصورة لتجتمع', { width: 0.78, fontSize: 44, textColor: '#fff8ec', glowColor: '#ffcf8a', showPanel: false, opacity: 0 });
-  touchLabel.mesh.position.set(0, 0.96, -1.16); touchLabel.mesh.renderOrder = 33;
+  const touchLabel = createArabicTextPanel('المس الصورة لتجتمع', { width: 0.72, fontSize: 44, textColor: '#fff8ec', glowColor: '#ffcf8a', showPanel: false, opacity: 0 });
+  touchLabel.mesh.position.set(0, 0.96, -1.16); touchLabel.mesh.renderOrder = 32;
   sceneRoot.add(touchLabel.mesh); registerDispose(() => touchLabel.dispose());
 
   const hitboxOffsets = [];
   for (const dx of [-0.46, 0, 0.46]) for (const dy of [-0.34, 0, 0.34]) hitboxOffsets.push(new THREE.Vector3(dx, dy, 0));
   const _hbPt = new THREE.Vector3();
 
-  let phase = 'narrowing', phaseTimer = 0, tickTimer = 0, heartbeatTimer = 0, hintShown = false, slamStage = 0, jolt = 0;
+  // جدول 5 انقباضات هيدروليكية درامية متلاحقة حتى 24.5s
+  const slams = [
+    { start: 1.0, end: 4.0, from: 4.6, to: 3.9 },
+    { start: 5.8, end: 8.8, from: 3.9, to: 3.25 },
+    { start: 10.6, end: 13.6, from: 3.25, to: 2.65 },
+    { start: 15.2, end: 18.2, from: 2.65, to: 2.1 },
+    { start: 19.8, end: 23.2, from: 2.1, to: 1.62 },
+  ];
+  let slamCount = 0, jolt = 0, frozenClocks = false;
+  let phase = 'narrowing', phaseTimer = 0, tickTimer = 0, heartbeatTimer = 0, hintShown = false;
+  let bulbShattered = false;
+
   const triggerFamilyTouch = () => {
     if (phase !== 'waiting') return;
     phase = 'assembling'; phaseTimer = 0;
     interactions.hideHint(); touchLabel.setOpacity(0);
     familyPhoto.setState('assembling');
-    shockwaves.fire(familyPhoto.group.position.clone(), 0xffe092);
-    photoGoldBurst.emit({ origin: familyPhoto.group.position, spread: 0.9, color: 0xffe8a0, lift: 0.45, speed: 1.4, duration: 3.4, convergeTarget: familyPhoto.group.position });
-    cinemaLens.triggerFlash(0xffe7ab, 0.46);
-    cinemaLens.setMood(0x281e10, 0.24);
-    setDesktopGrade('contrast(1.06) saturate(1.1) brightness(1.05)', 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(40,26,8,0.34) 80%, rgba(12,8,4,0.68) 100%)');
-    targetExposure = 1.24;
-    score.playSwell('tear');
+    shockwaves.fire(familyPhoto.group.position.clone(), 0xffd78c);
     audio.playHeartbeat(0.72);
     say('تتجمع قصاصات الصورة كاملةً وواضحة…');
   };
   sceneTriggerFn = () => { if (phase === 'narrowing') sceneTime = SCENE3_WAIT_SEC + 0.1; else if (phase === 'waiting') triggerFamilyTouch(); };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
-    const raceSpeed = sceneTime < 22 ? Math.sin(Math.min(Math.PI, (sceneTime / 22) * Math.PI)) * 0.18 : 0;
-    clocks.update(nowSec, headPos, raceSpeed);
+    rubble.update(dt); railSparks.update(dt);
     calendars.update(dt, nowSec);
-    skylight.update(nowSec);
-    slamSparks.update(dt);
-    photoGoldBurst.update(dt);
 
-    if (phase !== 'assembling' && phase !== 'orbiting') {
-      updateTimedWhisper(w1, sceneTime, 3.2, 11.8, headPos, 0.2);
-      updateTimedWhisper(w2, sceneTime, 13.6, 22.0, headPos, 0.22);
-      updateTimedWhisper(w3, sceneTime, 23.6, 31.8, headPos, 0.25);
-    } else {
-      w1.panel.setOpacity(0); w1.haloMat.opacity = 0;
-      w2.panel.setOpacity(0); w2.haloMat.opacity = 0;
-      w3.panel.setOpacity(0); w3.haloMat.opacity = 0;
-    }
-
-    const doSlam = (stage, zDist) => {
-      if (slamStage >= stage) return;
-      slamStage = stage; jolt = 0.85 + stage * 0.2;
-      audio.playHydraulicSlam(); score.playSubImpact();
-      slamSparks.emit({ origin: new THREE.Vector3((stage % 2 === 0 ? -1 : 1) * 0.9, 3.2, -zDist), spread: 1.4, color: 0xffd088, lift: -0.9, speed: 1.8, duration: 1.6 });
-    };
+    // تحديث مستقر ونظيف للساعات (صفر Glitch!)
+    clocks.update(nowSec, headPos, 0);
+    const speedFactor = frozenClocks ? 0 : THREE.MathUtils.lerp(1.0, 9.5, Math.min(1, sceneTime / 23.0));
+    clocks.items.forEach((it, idx) => {
+      const st = clockState[idx];
+      st.s -= dt * speedFactor * 1.4;
+      st.m -= dt * speedFactor * 0.28;
+      st.h -= dt * speedFactor * 0.04;
+      it.secPivot.rotation.z = st.s;
+      it.minPivot.rotation.z = st.m;
+      it.hourPivot.rotation.z = st.h;
+    });
 
     if (phase === 'narrowing') {
       let radius = 4.6, moving = false;
-      if (sceneTime >= 1.0 && sceneTime < 6.5) { radius = THREE.MathUtils.lerp(4.6, 3.35, Math.pow((sceneTime - 1.0) / 5.5, 2)); moving = true; doSlam(1, 2.2); }
-      else if (sceneTime >= 6.5 && sceneTime < 10.5) radius = 3.35;
-      else if (sceneTime >= 10.5 && sceneTime < 15.5) { radius = THREE.MathUtils.lerp(3.35, 2.35, Math.pow((sceneTime - 10.5) / 5.0, 2)); moving = true; doSlam(2, 1.9); }
-      else if (sceneTime >= 15.5 && sceneTime < 19.0) radius = 2.35;
-      else if (sceneTime >= 19.0 && sceneTime < 23.5) { radius = THREE.MathUtils.lerp(2.35, 1.62, Math.pow((sceneTime - 19.0) / 4.5, 2)); moving = true; doSlam(3, 1.6); }
-      else if (sceneTime >= 23.5) radius = 1.62;
-
-      jolt = Math.max(0, jolt - dt * 1.5);
-      const roomAlpha = sceneTime < 1.5 ? (sceneTime / 1.5) * 0.98 : sceneTime > 26.5 ? Math.max(0, 0.98 * (1 - (sceneTime - 26.5) / 5.5)) : 0.98;
-      room.setState({ radius, opacity: roomAlpha, time: nowSec, moving, dt, jolt });
-      calendars.setOpacity(sceneTime > 2 && sceneTime < 26 ? Math.min(1, (sceneTime - 2) / 2) : Math.max(0, 1 - (sceneTime - 26) / 3));
-      skylight.setOpacity(0.14 + (moving ? 0.12 : 0));
-
-      const clockAlpha = clamp01(sceneTime / 2.2) * (sceneTime > 28 ? Math.max(0, 1 - (sceneTime - 28) / 4.5) : 1);
-      clocks.setOpacity(clockAlpha);
-      tickTimer += dt;
-      if (tickTimer >= THREE.MathUtils.lerp(0.32, 2.2, clamp01(sceneTime / 28)) && sceneTime < 30.5) {
-        tickTimer = 0; clocks.tickStep(); audio.playClockTick(0.28 * clockAlpha);
+      for (let i = 0; i < slams.length; i++) {
+        const s = slams[i];
+        if (sceneTime >= s.start) {
+          if (slamCount <= i) {
+            slamCount = i + 1; jolt = 0.75 + i * 0.14;
+            audio.playHydraulicSlam();
+            rubble.burst(new THREE.Vector3((i % 2 === 0 ? -1 : 1) * 1.2, 3.4, -s.to + 0.4), { speed: 1.8, up: 0.4, countUse: 16, duration: 2.6 });
+            railSparks.burst(new THREE.Vector3((i % 2 === 0 ? 1 : -1) * 1.4, 3.1, -1.6), { speed: 3.0, up: 0.8, countUse: 16, duration: 1.5 });
+          }
+          if (sceneTime < s.end) {
+            const p = (sceneTime - s.start) / (s.end - s.start);
+            radius = THREE.MathUtils.lerp(s.from, s.to, p * p);
+            moving = true;
+          } else radius = s.to;
+        }
       }
 
-      cableMat.opacity = THREE.MathUtils.lerp(cableMat.opacity, sceneTime > 2.5 && sceneTime < 28 ? 0.65 : 0, dt * 1.8);
+      if (sceneTime >= 23.4 && !frozenClocks) {
+        frozenClocks = true;
+        sfx.bassFreezeStop();
+      }
+      if (sceneTime >= 24.8 && !bulbShattered) {
+        bulbShattered = true;
+        sfx.glassShatter();
+        railSparks.burst(new THREE.Vector3(0, 2.95, 0), { speed: 3.4, up: 1.2, countUse: 36, duration: 2.2 });
+      }
+
+      jolt = Math.max(0, jolt - dt * 1.65);
+      const roomAlpha = sceneTime < 1.2 ? (sceneTime / 1.2) * 0.98 : sceneTime > 25.0 ? Math.max(0, 0.98 * (1 - (sceneTime - 25.0) / 4.0)) : 0.98;
+      room.setState({ radius, opacity: roomAlpha, time: nowSec, moving, dt, jolt });
+      calendars.setOpacity(sceneTime > 1.5 && sceneTime < 25.5 ? Math.min(1, (sceneTime - 1.5) / 1.2) : Math.max(0, 1 - (sceneTime - 25.5) / 2.2));
+
+      const clockAlpha = THREE.MathUtils.clamp(sceneTime / 1.6, 0, 1) * (sceneTime > 25.5 ? Math.max(0, 1 - (sceneTime - 25.5) / 3.0) : 1);
+      clocks.setOpacity(clockAlpha);
+      tickTimer += dt;
+      if (!frozenClocks && tickTimer >= THREE.MathUtils.lerp(0.55, 0.14, THREE.MathUtils.clamp(sceneTime / 23, 0, 1))) {
+        tickTimer = 0; audio.playClockTick(0.28 * clockAlpha);
+      }
+
+      // جدولة ديناميكية تضمن عرض كل frame1..frameN بدون حذف أي صورة!
+      const nF = Math.max(1, frameItems.length);
+      const fStartAll = 1.6, fEndAll = 24.2;
+      const fStep = (fEndAll - fStartAll) / nF;
+      const fHold = Math.max(3.2, fStep * 1.85);
+      cableMat.opacity = THREE.MathUtils.lerp(cableMat.opacity, sceneTime > 1.4 && sceneTime < 25.2 ? 0.68 : 0, dt * 2.2);
+
       frameItems.forEach((f, idx) => {
-        const start = 2.5 + idx * 3.4;
-        const a = sceneTime > start && sceneTime < 28.0 ? Math.min(0.98, (sceneTime - start) / 1.2) : Math.max(0, f.picMat.opacity - dt * 0.9);
-        f.picMat.opacity = a; f.borderMat.opacity = a;
-        f.projShaft.setOpacity(a * 0.16); f.projShaft.update(nowSec);
-        f.group.position.y = f.baseY + Math.sin(nowSec * 1.1 + f.phase) * 0.04; f.group.lookAt(headPos);
+        const tIn = fStartAll + idx * fStep;
+        const tOut = Math.min(25.2, tIn + fHold);
+        if (sceneTime >= tIn && sceneTime <= tOut + 0.8) {
+          if (!f.dropped) { f.dropped = true; sfx.wireDrop(); }
+          const dropP = Math.min(1, (sceneTime - tIn) / 0.55);
+          const eased = 1 - Math.pow(1 - dropP, 3);
+          const liftOut = sceneTime > tOut ? (sceneTime - tOut) / 0.8 : 0;
+          f.group.position.x = f.targetX + Math.sin(nowSec * 1.8 + f.phase) * 0.04;
+          f.group.position.y = THREE.MathUtils.lerp(3.85, f.targetY, eased) + liftOut * 1.6;
+          f.group.position.z = f.targetZ;
+          const op = sceneTime < tOut ? Math.min(0.98, (sceneTime - tIn) / 0.35) : Math.max(0, 1 - liftOut);
+          f.picMat.opacity = op; f.borderMat.opacity = op;
+          f.group.lookAt(headPos);
+        } else {
+          f.picMat.opacity = 0; f.borderMat.opacity = 0;
+        }
       });
 
-      if (sceneTime >= 25.5) { familyPhoto.group.visible = true; familyPhoto.update(dt, nowSec); }
+      if (sceneTime >= 27.5) { familyPhoto.group.visible = true; familyPhoto.update(dt, nowSec); }
       if (sceneTime >= SCENE3_WAIT_SEC) { phase = 'waiting'; phaseTimer = 0; familyPhoto.group.visible = true; say('المشهد 3: المس أي جزء من الصورة.'); }
     } else if (phase === 'waiting') {
       phaseTimer += dt; room.setState({ radius: 1.62, opacity: 0, time: nowSec, moving: false, dt, jolt: 0 });
       clocks.setOpacity(0); calendars.setOpacity(0); cableMat.opacity = 0;
-      skylight.setOpacity(0.26);
-      photoHaloMat.opacity = 0.22 + 0.08 * Math.sin(nowSec * 2.2);
-      frameItems.forEach(f => { f.picMat.opacity = Math.max(0, f.picMat.opacity - dt * 1.6); f.borderMat.opacity = f.picMat.opacity; f.projShaft.setOpacity(0); });
+      frameItems.forEach(f => { f.picMat.opacity = Math.max(0, f.picMat.opacity - dt * 1.6); f.borderMat.opacity = f.picMat.opacity; });
       familyPhoto.update(dt, nowSec); touchLabel.setOpacity(Math.min(1, phaseTimer * 1.8)); touchLabel.lookAtFlat(headPos);
 
       let hitPhoto = false;
       for (const off of hitboxOffsets) {
         _hbPt.copy(familyPhoto.group.position).add(off);
         const touch = interactions.checkTouch(pointers, _hbPt, 0.36);
-        if (touch.hit) { if (touch.pointer?.index >= 0) hands.pulseHaptic(touch.pointer.index, 0.42, 110); hitPhoto = true; break; }
+        if (touch.hit) { if (touch.pointer?.index >= 0) hands.pulseHaptic(touch.pointer.index, 0.38, 100); hitPhoto = true; break; }
       }
       if (hitPhoto) triggerFamilyTouch();
       else if (!hintShown && phaseTimer >= 30.0) { hintShown = true; interactions.showHint('المس أي قطعة من الصورة أمامك لتجتمع كاملة.', new THREE.Vector3(0, 0.78, -1.16)); }
     } else if (phase === 'assembling') {
-      phaseTimer += dt; familyPhoto.update(dt, nowSec);
-      photoHaloMat.opacity = THREE.MathUtils.lerp(photoHaloMat.opacity, 0.85, dt * 1.4);
-      skylight.setColor(0xffe4a6); skylight.setOpacity(0.32);
-      updateTimedWhisper(wAfter, phaseTimer, 0.4, 5.2, headPos, 0.36);
-      heartbeatTimer += dt;
-      if (heartbeatTimer >= 1.35 && phaseTimer < 4.0) { heartbeatTimer = 0; audio.playHeartbeat(0.6); }
-      if (phaseTimer >= 4.2) { phase = 'orbiting'; phaseTimer = 0; familyPhoto.setState('orbiting'); }
+      phaseTimer += dt; familyPhoto.update(dt, nowSec); heartbeatTimer += dt;
+      if (heartbeatTimer >= 1.3 && phaseTimer < 4.0) { heartbeatTimer = 0; audio.playHeartbeat(0.62); }
+      if (phaseTimer >= 4.0) { phase = 'orbiting'; phaseTimer = 0; familyPhoto.setState('orbiting'); }
     } else if (phase === 'orbiting') {
       phaseTimer += dt; familyPhoto.update(dt, nowSec);
-      photoHaloMat.opacity = Math.max(0, photoHaloMat.opacity - dt * 0.4);
-      updateTimedWhisper(wAfter, phaseTimer + 4.2, 0.4, 6.2, headPos, 0.28);
-      if (phaseTimer >= 3.8 && !trans.active) transitionToScene(4, 'dissolve', 0x020306, 0x3b2c1a, 0.92, 0.88);
+      if (phaseTimer >= 3.4 && !trans.active) transitionToScene(4, 'dissolve', 0x020306, 0x261e14, 0.85, 0.75);
     }
   };
 }
 
 // ===========================================================================
-// SCENE 4: من ينتظرك (29s — Starlit Water Mirror, Backlit Aura, Floating Lanterns, Tears!)
+// SCENE 4: من ينتظرك (26s — أعمدة قاعة حجرية + مشية الوالدين + كل memory1..12 بلا حذف!)
 // ===========================================================================
 async function enterScene4() {
-  clearActiveScene(); currentSceneId = 4; updateHudHighlight(4); say('المشهد 4: من ينتظرك…');
+  clearActiveScene(); currentSceneId = 4; updateHudHighlight(4); say('المشهد 4: من ينتظرك — جاري تحميل جميع الذكريات…');
   interactions.setPauseButtonVisible(true);
 
   sky.mesh.visible = true; scene.background.set(0x020306);
-  scene.fog = new THREE.FogExp2(0x030408, 0.055);
-  scene.environmentIntensity = 0.44; targetExposure = 1.16;
-  sky.setColors(0x020307, 0x16100b);
-  hemiLight.color.set(0x705840); hemiLight.groundColor.set(0x090a0d); hemiLight.intensity = 0.28;
-  keyLight.intensity = 0.16; rimLight.color.set(0xffdfa8); rimLight.intensity = 0.42;
-  cinemaLens.setMood(0x0c0704, 0.38);
-  setDesktopGrade(
-    'contrast(1.10) saturate(1.14) brightness(1.0)',
-    'radial-gradient(ellipse at 50% 48%, rgba(0,0,0,0) 40%, rgba(22,12,4,0.46) 78%, rgba(0,0,0,0.88) 100%)'
-  );
-  audio.fadeOutAll(0.8);
-  score.setMood('cathedral');
+  scene.fog = new THREE.Fog(0x040406, 9.0, 26.0); scene.environmentIntensity = 0.44;
+  sky.setColors(0x020305, 0x0a080e);
+  hemiLight.color.set(0x644f3c); hemiLight.groundColor.set(0x090a0d); hemiLight.intensity = 0.28;
+  keyLight.intensity = 0.16; rimLight.intensity = 0.34; audio.fadeOutAll(0.8);
 
   const cathedral = new CathedralOfLight(); sceneRoot.add(cathedral.group); registerDispose(() => cathedral.dispose());
+  const colonnade = createSanctuaryColonnade(); sceneRoot.add(colonnade.group); registerDispose(() => colonnade.dispose());
 
-  // Liquid golden mirror ripples under Mom & Dad's feet
-  const ripples = createGoldenRippleFloor(); sceneRoot.add(ripples.mesh); registerDispose(() => ripples.dispose());
-
-  // Drifting warm paper-lantern bokeh ascending heavenward
-  const lanterns = createBokehField({ count: 56, color: 0xffc668, altColor: 0xffe9b5, radius: 9.2, minY: 0.4, maxY: 6.2, size: 0.48, riseSpeed: 0.22, opacity: 0.48 });
-  sceneRoot.add(lanterns.points); registerDispose(() => lanterns.dispose());
-
-  // Emotional backlit horizon halo behind Mom & Dad (pure cinema rim-lighting!)
-  const auraMat = new THREE.SpriteMaterial({ map: TEX_GLOW, color: 0xffbf72, transparent: true, opacity: 0.34, depthWrite: false, blending: THREE.AdditiveBlending });
-  const aura = new THREE.Sprite(auraMat); aura.scale.set(9.5, 6.2, 1); aura.position.set(0, 2.0, -5.8); aura.renderOrder = -2;
-  sceneRoot.add(aura); registerDispose(() => auraMat.dispose());
-
-  const footPool = new THREE.Mesh(new THREE.CircleGeometry(1.28, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffdfab, transparent: true, opacity: 0.34, depthWrite: false }));
+  const footPool = new THREE.Mesh(new THREE.CircleGeometry(1.22, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffdfab, transparent: true, opacity: 0.3, depthWrite: false }));
   footPool.position.y = 0.008; sceneRoot.add(footPool); registerDispose(() => { footPool.geometry.dispose(); footPool.material.dispose(); });
 
-  const momLight = new THREE.PointLight(0xffcb8a, 4.2, 6.5);
-  const dadLight = new THREE.PointLight(0xffd6a0, 4.2, 6.5);
-  const bridgeLight = new THREE.PointLight(0xffe6b0, 0, 7.2); bridgeLight.position.set(0, 1.35, -1.2);
+  const momLight = new THREE.PointLight(0xffcb8a, 4.0, 6.2);
+  const dadLight = new THREE.PointLight(0xffd6a0, 4.0, 6.2);
+  const bridgeLight = new THREE.PointLight(0xffe6b0, 0, 7.0); bridgeLight.position.set(0, 1.35, -1.2);
   sceneRoot.add(momLight, dadLight, bridgeLight);
 
-  const momShaft = createSoftVolumetricShaft({ topRadius: 0.22, bottomRadius: 1.0, height: 7.8, color: 0xffe4a8, opacity: 0.22 });
-  const dadShaft = createSoftVolumetricShaft({ topRadius: 0.22, bottomRadius: 1.0, height: 7.8, color: 0xffe4a8, opacity: 0.22 });
-  sceneRoot.add(momShaft.mesh, dadShaft.mesh); registerDispose(() => { momShaft.dispose(); dadShaft.dispose(); });
+  const momShaft = createSoftVolumetricShaft({ topRadius: 0.22, bottomRadius: 0.95, height: 7.4, color: 0xffe4a8, opacity: 0.18 });
+  const dadShaft = createSoftVolumetricShaft({ topRadius: 0.22, bottomRadius: 0.95, height: 7.4, color: 0xffe4a8, opacity: 0.18 });
+  const centerBeam = createSoftVolumetricShaft({ topRadius: 0.3, bottomRadius: 1.5, height: 8.0, color: 0xffdf9a, opacity: 0 });
+  centerBeam.mesh.position.set(0, 3.8, -1.6);
+  sceneRoot.add(momShaft.mesh, dadShaft.mesh, centerBeam.mesh);
+  registerDispose(() => { momShaft.dispose(); dadShaft.dispose(); centerBeam.dispose(); });
 
-  const w1 = createWhisper('لم يطلبوا منك أن تكون كاملاً… لم يطلبوا إلَّا أن تعود حيّاً', '#ffe3a8', 2.08, -1.9, 1.66, 36);
-  const w2 = createWhisper('دعاؤهم كان الضوء الذي حملك حين لم تعد قدماك تقويان على السير', '#ffeed0', 2.08, -1.9, 1.68, 35);
-  const w3 = createWhisper('اقترب… وامسح عن قلبك غبار السنين', '#fff3c4', 2.08, -1.9, 1.48, 40);
+  const w1 = createWhisper('لم يطلبوا منك أن تكون مثالياً… طلبوا فقط أن تعود', '#ffe3a8', 2.08, -1.9);
 
   let mom = null, dad = null;
   assets.loadVSplatCharacter({ modelUrl: './models/mom.vsplat', animUrl: './models/mom.fbx', fallbackPose: 'openArms', fallbackColor: 0xf0d6be, fallbackEmissive: 0x4b321d })
-    .then(ch => { if (currentSceneId !== 4) { ch.dispose(); return; } ch.object.position.set(-0.78, 0.02, -4.6); mom = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
+    .then(ch => { if (currentSceneId !== 4) { ch.dispose(); return; } ch.object.position.set(-0.78, 0.02, -5.8); mom = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
   assets.loadVSplatCharacter({ modelUrl: './models/dad.vsplat', animUrl: './models/dad.fbx', fallbackPose: 'openArms', fallbackColor: 0xe3cfb8, fallbackEmissive: 0x3b2c1d })
-    .then(ch => { if (currentSceneId !== 4) { ch.dispose(); return; } ch.object.position.set(0.78, 0.02, -4.6); dad = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
+    .then(ch => { if (currentSceneId !== 4) { ch.dispose(); return; } ch.object.position.set(0.78, 0.02, -5.8); dad = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
 
-  const riseBurst = new ParticleBurst({ count: 460, size: 0.062, color: 0xffe8a8, additive: true });
+  const riseBurst = new ParticleBurst({ count: 440, size: 0.058, color: 0xffe8a8, additive: true });
   sceneRoot.add(riseBurst.points); registerDispose(() => riseBurst.dispose());
 
-  const manifest = await assets.loadPictureManifest();
+  const baseManifest = await assets.loadPictureManifest();
   if (currentSceneId !== 4) return;
+  const allMemoryUrls = await expandPictureList(baseManifest.memories || [], 'memory', 12);
+  if (currentSceneId !== 4) return;
+  say(`المشهد 4: تم العثور على ${allMemoryUrls.length} ذكرى.`);
+
+  // جدولة ديناميكية تضمن عرض memory1..memoryN كلها بالكامل قبل الثانية 26!
+  const nM = Math.max(1, allMemoryUrls.length);
+  const mStartAll = 1.0, mSpan = SCENE4_DURATION_SEC - 5.2;
+  const mStep = nM === 1 ? 0 : mSpan / nM;
+  const mDuration = Math.min(7.2, Math.max(4.4, mStep * 1.95));
+
   const memories = [];
-  for (let i = 0; i < manifest.memories.length; i++) {
-    const tex = await assets.loadTextureSafe(manifest.memories[i], 'memory', `ذكرى دافئة ${i + 1}`);
+  for (let i = 0; i < allMemoryUrls.length; i++) {
+    const tex = await assets.loadTextureSafe(allMemoryUrls[i], 'memory', `ذكرى ${i + 1}`);
     if (currentSceneId !== 4) return;
-    const cloud = createMemoryCloud(tex, 0.98); sceneRoot.add(cloud.mesh);
-    memories.push({ cloud, startTime: 2.5 + i * 5.6, side: i % 2 === 0 ? -1 : 1, height: 1.56 + (i % 3) * 0.22 });
+    const cloud = createMemoryCloud(tex, 1.02); sceneRoot.add(cloud.mesh);
+    memories.push({
+      cloud,
+      startTime: mStartAll + i * mStep,
+      duration: mDuration,
+      side: i % 2 === 0 ? -1 : 1,
+      height: 1.54 + (i % 3) * 0.2,
+    });
     registerDispose(() => cloud.dispose());
   }
 
   let parentsDissolved = false, dissolveTimer = 0;
   const midParents = new THREE.Vector3(), momHand = new THREE.Vector3(), dadHand = new THREE.Vector3(), viewerHand = new THREE.Vector3(0, 1.25, -0.55), portalPoint = new THREE.Vector3(0, 1.75, -3.6);
 
-  const dissolveParents = (origin) => {
+  const releaseParents = (origin) => {
     if (parentsDissolved) return;
     parentsDissolved = true; dissolveTimer = 0;
     shockwaves.fire(origin.clone(), 0xffe5a8);
-    riseBurst.emit({ origin: origin.clone(), spread: 1.45, color: 0xffeba8, lift: 1.2, speed: 0.7, duration: 5.5, convergeTarget: portalPoint });
-    cinemaLens.triggerFlash(0xffe6ad, 0.44);
-    audio.playChime(0.42); score.playSwell('tear');
-    say('تتصاعد ذرات النور نحو البوابة…');
+    riseBurst.emit({ origin: origin.clone(), spread: 1.45, color: 0xffeba8, lift: 1.15, speed: 0.7, duration: 4.5, convergeTarget: portalPoint });
+    audio.playChime(0.4);
   };
 
   sceneTriggerFn = () => {
-    if (!parentsDissolved) dissolveParents(new THREE.Vector3(0, 1.3, -1.75));
-    else if (!trans.active) transitionToScene(5, 'lightwave', 0x05070c, 0xffe5a8, 0.92, 0.85);
+    if (!parentsDissolved) releaseParents(new THREE.Vector3(0, 1.3, -1.75));
+    else if (!trans.active) transitionToScene(5, 'lightwave', 0x05070c, 0xffe5a8, 0.85, 0.8);
   };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
     cathedral.update(dt, nowSec); mom?.update(dt); dad?.update(dt); riseBurst.update(dt);
-    momShaft.update(nowSec); dadShaft.update(nowSec);
-    ripples.update(nowSec); lanterns.update(dt, nowSec);
-    auraMat.opacity = 0.30 + 0.08 * Math.sin(nowSec * 0.8);
-
-    updateTimedWhisper(w1, sceneTime, 2.6, 10.6, headPos, 0.28);
-    updateTimedWhisper(w2, sceneTime, 12.2, 20.4, headPos, 0.26);
-    updateTimedWhisper(w3, sceneTime, 21.8, 27.6, headPos, 0.32);
+    momShaft.update(nowSec); dadShaft.update(nowSec); centerBeam.update(nowSec);
+    updateTimedWhisper(w1, sceneTime, 2.2, 8.8, headPos);
 
     if (!parentsDissolved) {
-      const zPos = THREE.MathUtils.lerp(-4.6, -1.72, easeInOutSine(sceneTime / 12.5));
-      ripples.setOrigin(0, zPos);
-      aura.position.z = zPos - 2.6;
-      if (mom) { mom.object.position.z = zPos; momLight.position.set(mom.object.position.x, 1.68, zPos + 0.6); }
-      if (dad) { dad.object.position.z = zPos; dadLight.position.set(dad.object.position.x, 1.68, zPos + 0.6); }
+      const walkP = THREE.MathUtils.clamp(sceneTime / 14.0, 0, 1);
+      const zPos = THREE.MathUtils.lerp(-5.8, -1.72, walkP);
+      const walkBob = walkP < 0.99 ? Math.abs(Math.sin(nowSec * 3.8)) * 0.032 : 0;
+      if (mom) { mom.object.position.set(-0.78, 0.02 + walkBob, zPos); momLight.position.set(-0.78, 1.68, zPos + 0.65); }
+      if (dad) { dad.object.position.set(0.78, 0.02 + walkBob, zPos); dadLight.position.set(0.78, 1.68, zPos + 0.65); }
       momShaft.mesh.position.set(-0.78, 3.6, zPos); dadShaft.mesh.position.set(0.78, 3.6, zPos);
+      centerBeam.setOpacity(sceneTime > 12 ? Math.min(0.24, (sceneTime - 12) * 0.05) : 0);
 
       midParents.set(0, 1.28, zPos);
       const reach = interactions.checkDistanceTo(pointers, midParents);
-      const glowFactor = clamp01((2.2 - reach.dist) / 0.9);
-      bridgeLight.intensity = 1.4 + glowFactor * 5.6;
+      const glowFactor = THREE.MathUtils.clamp((2.2 - reach.dist) / 0.9, 0, 1);
+      bridgeLight.intensity = 1.4 + glowFactor * 5.2;
 
       momHand.set(-0.55, 1.28, zPos + 0.28); dadHand.set(0.55, 1.28, zPos + 0.28);
       if (reach.pointer && reach.pointer.handedness !== 'desktop') viewerHand.copy(reach.pointer.palmPos);
       else viewerHand.set(headPos.x, Math.max(1.12, headPos.y - 0.3), headPos.z - 0.52);
-      cathedral.updateThreads(momHand, dadHand, viewerHand, clamp01((sceneTime - 2.0) / 3.5) * (0.30 + glowFactor * 0.7), nowSec);
+      cathedral.updateThreads(momHand, dadHand, viewerHand, THREE.MathUtils.clamp((sceneTime - 3.5) / 3.5, 0, 1) * (0.3 + glowFactor * 0.7), nowSec);
 
-      if (sceneTime > 5.5 && glowFactor > 0.72) dissolveParents(midParents);
+      if (sceneTime > 7.5 && glowFactor > 0.74) releaseParents(midParents);
+      if (sceneTime >= SCENE4_DURATION_SEC - 2.1) releaseParents(midParents);
     } else {
-      dissolveTimer += dt; const fade = Math.max(0, 1 - dissolveTimer / 1.8);
-      mom?.setOpacity(fade); dad?.setOpacity(fade); momShaft.setOpacity(fade * 0.22); dadShaft.setOpacity(fade * 0.22);
-      momLight.intensity = fade * 4.2; dadLight.intensity = fade * 4.2; bridgeLight.intensity = fade * 4.8;
+      dissolveTimer += dt; const fade = Math.max(0, 1 - dissolveTimer / 1.5);
+      mom?.setOpacity(fade); dad?.setOpacity(fade); momShaft.setOpacity(fade * 0.18); dadShaft.setOpacity(fade * 0.18);
+      momLight.intensity = fade * 4.0; dadLight.intensity = fade * 4.0; bridgeLight.intensity = fade * 4.6;
       cathedral.updateThreads(momHand, dadHand, viewerHand, 0, nowSec);
     }
 
     for (const m of memories) {
       const localT = sceneTime - m.startTime;
-      if (localT < 0 || localT > 8.5) { m.cloud.update(nowSec, 0); continue; }
-      const p = localT / 8.5;
-      m.cloud.mesh.position.set(m.side * (1.28 * Math.cos(p * 1.1) + 0.15), m.height + Math.sin(p * Math.PI) * 0.22, THREE.MathUtils.lerp(-5.6, -1.08, p));
+      if (localT < 0 || localT > m.duration) { m.cloud.update(nowSec, 0); continue; }
+      const p = localT / m.duration;
+      m.cloud.mesh.position.set(
+        m.side * (1.28 * Math.cos(p * 1.1) + 0.18),
+        m.height + Math.sin(p * Math.PI) * 0.2,
+        THREE.MathUtils.lerp(-5.8, -0.95, p)
+      );
       m.cloud.mesh.lookAt(headPos);
-      m.cloud.update(nowSec, (p < 0.2 ? p / 0.2 : p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1) * 0.96);
+      m.cloud.update(nowSec, (p < 0.18 ? p / 0.18 : p > 0.76 ? Math.max(0, (1 - p) / 0.24) : 1) * 0.98);
     }
-    if (sceneTime >= SCENE4_DURATION_SEC && !trans.active) transitionToScene(5, 'lightwave', 0x05070c, 0xffe5a8, 0.92, 0.85);
+    if (sceneTime >= SCENE4_DURATION_SEC && !trans.active) transitionToScene(5, 'lightwave', 0x05070c, 0xffe5a8, 0.85, 0.8);
   };
 }
 
 // ===========================================================================
-// SCENE 5: الباب المفتوح (Radiant Dawn Portal, Ascending Ribbons, Sacred Triumph Finale!)
+// SCENE 5: الباب المفتوح (بابان خشبيان يفتحان فعلياً + حلقات حديد متطايرة + سرب حمام أبيض!)
 // ===========================================================================
 async function enterScene5() {
   clearActiveScene(); currentSceneId = 5; updateHudHighlight(5); say('المشهد 5: الباب المفتوح…');
   interactions.setPauseButtonVisible(true);
 
   sky.mesh.visible = true; scene.background.set(0x05070c);
-  scene.fog = new THREE.FogExp2(0x1f1911, 0.036);
-  scene.environmentIntensity = 0.98; targetExposure = 1.22;
-  sky.setColors(0x131926, 0x42301b);
-  hemiLight.color.set(0xffe7bc); hemiLight.groundColor.set(0x3a2e20); hemiLight.intensity = 0.48;
-  keyLight.color.set(0xffdc96); keyLight.intensity = 0.96; rimLight.color.set(0xffefc8); rimLight.intensity = 0.65;
-  cinemaLens.setMood(0x281d0c, 0.24);
-  setDesktopGrade(
-    'contrast(1.06) saturate(1.12) brightness(1.05)',
-    'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 46%, rgba(40,28,10,0.28) 80%, rgba(10,8,4,0.6) 100%)'
-  );
+  scene.fog = new THREE.Fog(0x1a150e, 10.0, 34.0); scene.environmentIntensity = 0.95;
+  sky.setColors(0x131926, 0x3b2c1a);
+  hemiLight.color.set(0xffe5b8); hemiLight.groundColor.set(0x3a2e20); hemiLight.intensity = 0.45;
+  keyLight.color.set(0xffda94); keyLight.intensity = 0.92; rimLight.color.set(0xffefc8); rimLight.intensity = 0.6;
   audio.fadeOutAll(0.9);
-  score.setMood('dawn');
 
+  const doors = createSanctuaryDoors(); sceneRoot.add(doors.group); registerDispose(() => doors.dispose());
   const portal = createLightPortal(); sceneRoot.add(portal.group); registerDispose(() => portal.dispose());
   const mosqueAtmo = createMosqueAtmosphere(); sceneRoot.add(mosqueAtmo.group); registerDispose(() => mosqueAtmo.dispose());
 
-  // Epic horizontal dawn lens flare radiating from behind the Open Door
-  const dawnFlareMat = new THREE.SpriteMaterial({ map: TEX_FLARE, color: 0xffe4a1, transparent: true, opacity: 0.48, depthWrite: false, blending: THREE.AdditiveBlending });
-  const dawnFlare = new THREE.Sprite(dawnFlareMat); dawnFlare.position.set(0, 1.85, -3.55); dawnFlare.scale.set(16.0, 2.4, 1); dawnFlare.renderOrder = 19;
-  const dawnBokeh = createBokehField({ count: 52, color: 0xffe5a0, altColor: 0xfff8df, radius: 7.8, minY: 0.5, maxY: 4.8, size: 0.42, riseSpeed: 0.14, opacity: 0.34 });
-  const ascendRibbons = createLightRibbons({ count: 6, radius: 2.2, color: 0xffe49c, opacity: 0.0, speed: 0.42 });
-  const triumphBurst = new ParticleBurst({ count: 480, size: 0.068, color: 0xffe8a6, additive: true });
-  sceneRoot.add(dawnFlare, dawnBokeh.points, ascendRibbons.group, triumphBurst.points);
-  registerDispose(() => { dawnFlareMat.dispose(); dawnBokeh.dispose(); ascendRibbons.dispose(); triumphBurst.dispose(); });
+  // حطام حلقات السلسلة الحديدية المتطايرة عند تحطم القيد
+  const chainLinks = createDebrisPhysics({ count: 32, color: 0x3d4148, metalness: 0.9, roughness: 0.3, size: 0.055, shape: 'ring' });
+  const doves = createBirdFlock({ count: 14, color: 0xf8f6f0, wingSpan: 0.42 });
+  sceneRoot.add(chainLinks.mesh, doves.group);
+  registerDispose(() => { chainLinks.dispose(); doves.dispose(); });
 
   let mosqueEnv = null, mosqueReveal = 0;
   assets.loadSplat('./models/mosque.spz', { rotationX: SPZ_ROTATION_X.mosque }).then(env => {
@@ -1565,11 +1525,6 @@ async function enterScene5() {
   const heroMushaf = heroMushafAsset.object; heroMushaf.position.set(0, 1.48, -3.5);
   sceneRoot.add(heroMushaf); registerDispose(() => heroMushafAsset.dispose());
 
-  // Soft radiant halo cradling the hero Mushaf
-  const mushafHaloMat = new THREE.SpriteMaterial({ map: TEX_GLOW, color: 0xffe296, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending });
-  const mushafHalo = new THREE.Sprite(mushafHaloMat); mushafHalo.scale.set(1.35, 1.35, 1); mushafHalo.renderOrder = 20;
-  sceneRoot.add(mushafHalo); registerDispose(() => mushafHaloMat.dispose());
-
   const mushafs = [];
   for (let i = 0; i < 4; i++) {
     const mAsset = await assets.loadQuranModel('./models/quran.glb');
@@ -1580,22 +1535,22 @@ async function enterScene5() {
     registerDispose(() => mAsset.dispose());
   }
 
-  const grabLabel = createArabicTextPanel('أمسك النور', { width: 0.68, fontSize: 50, textColor: '#fff9e6', glowColor: '#ffe082', showPanel: false, opacity: 0 });
-  grabLabel.mesh.position.set(0, 1.02, -0.95); grabLabel.mesh.renderOrder = 33;
+  const grabLabel = createArabicTextPanel('أمسك', { width: 0.56, fontSize: 54, textColor: '#fff9e6', glowColor: '#ffe082', showPanel: false, opacity: 0 });
+  grabLabel.mesh.position.set(0, 1.02, -0.95); grabLabel.mesh.renderOrder = 32;
   sceneRoot.add(grabLabel.mesh); registerDispose(() => grabLabel.dispose());
 
   const ayahPanel = createArabicTextPanel(
     '«قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ»\n[الزمر: 53]',
-    { width: 1.46, fontSize: 44, textColor: '#fffaf0', glowColor: '#ffd977', bgColor: 'rgba(14, 24, 18, 0.65)', borderColor: 'rgba(255, 217, 119, 0.55)', opacity: 0 }
+    { width: 1.42, fontSize: 44, textColor: '#fffaf0', glowColor: '#ffd977', bgColor: 'rgba(14, 24, 18, 0.65)', borderColor: 'rgba(255, 217, 119, 0.55)', opacity: 0 }
   );
-  ayahPanel.mesh.position.set(0, 1.98, -1.62); ayahPanel.mesh.renderOrder = 33;
+  ayahPanel.mesh.position.set(0, 1.96, -1.62); ayahPanel.mesh.renderOrder = 32;
   sceneRoot.add(ayahPanel.mesh); registerDispose(() => ayahPanel.dispose());
 
   const closingPanel = createArabicTextPanel(
-    `لقد نجوت… وهذه هي بدايتك الحقيقية\nباب التوبة مفتوح دائماً — اطلب المساعدة بشجاعة\n${HELP_CENTER_NAME}\n${HELP_CENTER_PHONE}`,
-    { width: 1.32, fontSize: 36, textColor: '#f2fff9', glowColor: '#7cf0d8', bgColor: 'rgba(8, 26, 28, 0.72)', borderColor: 'rgba(124, 240, 216, 0.55)', opacity: 0 }
+    `باب التوبة مفتوح... وأول خطوة أن تطلب المساعدة\n${HELP_CENTER_NAME}\n${HELP_CENTER_PHONE}`,
+    { width: 1.24, fontSize: 38, textColor: '#f2fff9', glowColor: '#7cf0d8', bgColor: 'rgba(8, 26, 28, 0.7)', borderColor: 'rgba(124, 240, 216, 0.5)', opacity: 0 }
   );
-  closingPanel.mesh.position.set(0, 1.18, -1.58); closingPanel.mesh.renderOrder = 33;
+  closingPanel.mesh.position.set(0, 1.22, -1.58); closingPanel.mesh.renderOrder = 32;
   sceneRoot.add(closingPanel.mesh); registerDispose(() => closingPanel.dispose());
 
   let friendPeace = null;
@@ -1603,57 +1558,68 @@ async function enterScene5() {
     .then(ch => { if (currentSceneId !== 5) { ch.dispose(); return; } ch.object.position.set(0.95, 0.02, -2.55); ch.setOpacity(0); friendPeace = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose()); });
 
   const homePos = new THREE.Vector3(0, 1.38, -0.78);
-  let phase = 'portal', grabbedTimer = 0, waitingTimer = 0, hintShown = false;
+  let phase = 'portal', grabbedTimer = 0, waitingTimer = 0, hintShown = false, doorCreaked = false;
+  const doveOrigin = new THREE.Vector3(), doveLook = new THREE.Vector3();
+
   const triggerGrab = () => {
     if (phase === 'grabbed') return;
     phase = 'grabbed'; grabbedTimer = 0;
-    interactions.hideHint(); grabLabel.setOpacity(0); hands.shatterChainToLight();
-    shockwaves.fire(heroMushaf.position.clone(), 0xffe494);
-    triumphBurst.emit({ origin: heroMushaf.position, spread: 0.75, color: 0xffeba8, lift: 1.2, speed: 2.6, duration: 4.5 });
-    cinemaLens.triggerFlash(0xfff1c4, 0.65);
-    targetExposure = 1.36;
-    audio.playChime(0.48); score.playSwell('triumph');
-    say('تفتّتت السلسلة نوراً… باب التوبة مفتوح.');
+    interactions.hideHint(); grabLabel.setOpacity(0);
+    hands.shatterChainToLight();
+    chainLinks.burst(new THREE.Vector3(0, 1.18, -0.58), { speed: 2.8, up: 2.2, gravity: 9.0, duration: 4.0 });
+    sfx.metalClatter(); sfx.birdWingBurst();
+    shockwaves.fire(heroMushaf.position.clone(), 0xffe494); audio.playChime(0.48);
+    say('تفتّتت السلسلة… باب التوبة مفتوح.');
   };
   sceneTriggerFn = () => { if (phase === 'portal') sceneTime = 5.6; else if (phase === 'waiting') triggerGrab(); };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
     mosqueAtmo.update(dt, nowSec); friendPeace?.update(dt);
-    dawnBokeh.update(dt, nowSec); ascendRibbons.update(dt, nowSec); triumphBurst.update(dt);
-    mushafHalo.position.copy(heroMushaf.position);
+    chainLinks.update(dt);
 
-    if (sceneTime >= 1.8) { mosqueReveal = Math.min(1, mosqueReveal + dt * 0.42); mosqueEnv?.setOpacity(mosqueReveal); mosqueAtmo.setIntensity(mosqueReveal); }
+    if (sceneTime >= 0.4 && !doorCreaked) { doorCreaked = true; sfx.heavyDoorCreak(); }
+    const doorOpenP = THREE.MathUtils.clamp((sceneTime - 0.3) / 2.8, 0, 1);
+    doors.setOpen(doorOpenP);
+    if (sceneTime >= 4.2) doors.setOpacity(Math.max(0, 1 - (sceneTime - 4.2) / 2.0));
+
+    if (sceneTime >= 1.4) {
+      mosqueReveal = Math.min(1, mosqueReveal + dt * 0.44);
+      mosqueEnv?.setOpacity(mosqueReveal);
+      mosqueAtmo.setIntensity(mosqueReveal);
+    }
     if (phase === 'portal') {
-      const openP = clamp01(sceneTime / 2.2);
-      portal.setState(openP, (1 - mosqueReveal * 0.65) * openP);
-      dawnFlareMat.opacity = 0.56 * openP * (1 - mosqueReveal * 0.48);
-      heroMushaf.position.z = THREE.MathUtils.lerp(-3.5, homePos.z, easeOutCubic((sceneTime - 1.2) / 4.2));
+      const openP = THREE.MathUtils.clamp(sceneTime / 2.2, 0, 1);
+      portal.setState(openP, (1 - mosqueReveal * 0.72) * openP);
+      heroMushaf.position.z = THREE.MathUtils.lerp(-3.5, homePos.z, THREE.MathUtils.clamp((sceneTime - 1.4) / 4.0, 0, 1));
       heroMushaf.position.y = Math.max(1.28, THREE.MathUtils.lerp(1.62, homePos.y, mosqueReveal) + Math.sin(nowSec * 1.4) * 0.03);
-      sky.setColors(new THREE.Color(0x131926).lerp(new THREE.Color(0xdcb478), mosqueReveal), new THREE.Color(0x42301b).lerp(new THREE.Color(0xfff2d2), mosqueReveal));
+      sky.setColors(new THREE.Color(0x131926).lerp(new THREE.Color(0xdcb478), mosqueReveal), new THREE.Color(0x3b2c1a).lerp(new THREE.Color(0xfff1d2), mosqueReveal));
       scene.background.lerp(new THREE.Color(0x52422b), mosqueReveal * 0.08);
-      hemiLight.intensity = THREE.MathUtils.lerp(0.48, 1.18, mosqueReveal);
+      hemiLight.intensity = THREE.MathUtils.lerp(0.45, 1.18, mosqueReveal);
       if (sceneTime >= 5.5) { phase = 'waiting'; waitingTimer = 0; audio.playLoop('mosque', './audio/mosque.mp3', 0.36, 2.0); }
     } else if (phase === 'waiting') {
-      waitingTimer += dt; portal.setState(1.1, 0.16);
+      waitingTimer += dt; portal.setState(1.1, 0.14);
       heroMushaf.position.lerp(new THREE.Vector3(homePos.x, homePos.y + Math.sin(nowSec * 1.4) * 0.035, homePos.z), dt * 3.0);
       heroMushaf.position.y = Math.max(1.25, heroMushaf.position.y); heroMushaf.rotation.y = Math.sin(nowSec * 0.7) * 0.18;
-      mushafHaloMat.opacity = 0.42 + 0.14 * Math.sin(nowSec * 2.8);
       grabLabel.setOpacity(Math.min(1, waitingTimer * 1.6)); grabLabel.lookAtFlat(headPos);
       if (interactions.checkGrab(pointers, heroMushaf.position, 0.36).hit) triggerGrab();
       else if (!hintShown && waitingTimer >= 30.0) { hintShown = true; interactions.showHint('اقترب وأمسك المصحف بإصبعيك… ما من شيء يجبرك.', new THREE.Vector3(0, 0.8, -0.95)); }
     } else if (phase === 'grabbed') {
-      grabbedTimer += dt;
-      portal.setState(1.2, Math.max(0.08, 0.25 - grabbedTimer * 0.02));
-      ascendRibbons.setOpacity(Math.min(0.28, grabbedTimer * 0.12));
-      mushafHaloMat.opacity = 0.65 + 0.12 * Math.sin(nowSec * 2.0);
-      targetExposure = THREE.MathUtils.lerp(targetExposure, 1.18, dt * 0.5);
+      grabbedTimer += dt; portal.setState(1.2, Math.max(0.06, 0.22 - grabbedTimer * 0.02));
+      // سرب الحمام الأبيض ينطلق من البوابة نحو السماء عند كسر السلسلة
+      if (grabbedTimer < 9.5) {
+        const dp = grabbedTimer / 8.5;
+        doveOrigin.set(Math.sin(dp * 3.0) * 1.4, THREE.MathUtils.lerp(1.5, 8.2, dp), THREE.MathUtils.lerp(-3.4, -14.0, dp));
+        doveLook.set(doveOrigin.x, doveOrigin.y + 1.5, doveOrigin.z - 4.0);
+        doves.updateFormation(nowSec, doveOrigin, doveLook, dp * 0.35);
+      } else doves.group.visible = false;
+
       const grab = interactions.checkGrab(pointers, heroMushaf.position, 0.42);
       if (grab.hit && grab.pointer?.isHand) heroMushaf.position.lerp(grab.pointer.grabPos, dt * 8);
       else heroMushaf.position.lerp(new THREE.Vector3(0, 1.38 + Math.sin(nowSec * 1.3) * 0.035, -0.82), dt * 1.8);
       heroMushaf.position.y = Math.max(1.25, heroMushaf.position.y);
       ayahPanel.setOpacity(Math.min(1, grabbedTimer / 1.4)); ayahPanel.lookAtFlat(headPos);
-      if (grabbedTimer > 3.0) friendPeace?.setOpacity(Math.min(1, (grabbedTimer - 3.0) / 1.8));
-      if (grabbedTimer > 5.0) { closingPanel.setOpacity(Math.min(1, (grabbedTimer - 5.0) / 1.6)); closingPanel.lookAtFlat(headPos); }
+      if (grabbedTimer > 3.2) friendPeace?.setOpacity(Math.min(1, (grabbedTimer - 3.2) / 1.8));
+      if (grabbedTimer > 5.2) { closingPanel.setOpacity(Math.min(1, (grabbedTimer - 5.2) / 1.6)); closingPanel.lookAtFlat(headPos); }
     }
     for (const m of mushafs) { m.obj.position.y = Math.max(1.55, m.baseY + Math.sin(nowSec * 0.9 + m.phase) * 0.09); m.obj.rotation.y += dt * 0.14; }
   };
@@ -1662,20 +1628,15 @@ async function enterScene5() {
 function enterCalmPause() {
   if (typeof currentSceneId === 'number') previousSceneId = currentSceneId;
   clearActiveScene(); currentSceneId = 'calm'; updateHudHighlight('calm'); say('أنت في استراحة آمنة هادئة.');
-  interactions.setPauseButtonVisible(false); audio.fadeOutAll(0.8); score.setMood('calm');
-  sky.mesh.visible = true; scene.background.set(0x132234); scene.fog = new THREE.FogExp2(0x182b3f, 0.04);
-  targetExposure = 1.08; cinemaLens.setMood(0x0c1c2c, 0.28);
-  setDesktopGrade('contrast(1.0) saturate(0.92) brightness(0.96)', 'radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 45%, rgba(8,22,36,0.4) 82%, rgba(4,10,18,0.75) 100%)');
-  sky.setColors(0x1b3048, 0x3b596e); hemiLight.color.set(0xc9e4f5); hemiLight.groundColor.set(0x1e2c38); hemiLight.intensity = 0.85; keyLight.intensity = 0.4;
-  const calmBokeh = createBokehField({ count: 28, color: 0x82eedb, altColor: 0xc2f2ff, radius: 7.0, minY: 0.6, maxY: 3.8, size: 0.46, riseSpeed: 0.06, opacity: 0.24 });
-  sceneRoot.add(calmBokeh.points); registerDispose(() => calmBokeh.dispose());
+  interactions.setPauseButtonVisible(false); audio.fadeOutAll(0.8);
+  sky.mesh.visible = true; scene.background.set(0x162436); scene.fog = new THREE.Fog(0x1d2e42, 8.0, 26.0);
+  sky.setColors(0x1e324a, 0x3f5b6e); hemiLight.color.set(0xc9e4f5); hemiLight.groundColor.set(0x1e2c38); hemiLight.intensity = 0.85; keyLight.intensity = 0.4;
   const calmPanel = createArabicTextPanel('خذ نفساً عميقاً… أنت في أمان هنا.\nيمكنك العودة متى شئت.', { width: 1.15, fontSize: 44, textColor: '#f2fbff', glowColor: '#82eedb', bgColor: 'rgba(10, 24, 36, 0.72)', borderColor: 'rgba(130, 238, 219, 0.5)' });
-  calmPanel.mesh.position.set(0, 1.56, -1.35); calmPanel.mesh.renderOrder = 33; sceneRoot.add(calmPanel.mesh); registerDispose(() => calmPanel.dispose());
+  calmPanel.mesh.position.set(0, 1.56, -1.35); calmPanel.mesh.renderOrder = 32; sceneRoot.add(calmPanel.mesh); registerDispose(() => calmPanel.dispose());
   const resumePanel = createArabicTextPanel('المس هنا للعودة', { width: 0.65, fontSize: 46, textColor: '#07161e', glowColor: '#82eedb', bgColor: 'rgba(124, 240, 216, 0.92)', borderColor: 'rgba(255, 255, 255, 0.65)' });
-  resumePanel.mesh.position.set(0, 1.18, -1.15); resumePanel.mesh.renderOrder = 33; sceneRoot.add(resumePanel.mesh); registerDispose(() => resumePanel.dispose());
+  resumePanel.mesh.position.set(0, 1.18, -1.15); resumePanel.mesh.renderOrder = 32; sceneRoot.add(resumePanel.mesh); registerDispose(() => resumePanel.dispose());
   sceneTriggerFn = () => transitionToScene(previousSceneId || 1, 'dissolve', 0x162436, 0x82eedb, 0.65, 0.6);
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
-    calmBokeh.update(dt, nowSec);
     calmPanel.lookAtFlat(headPos); resumePanel.lookAtFlat(headPos);
     if (sceneTime > 1.0 && interactions.checkTouch(pointers, resumePanel.mesh.position, 0.3).hit && !trans.active) transitionToScene(previousSceneId || 1, 'dissolve', 0x162436, 0x82eedb, 0.65, 0.6);
   };
@@ -1711,43 +1672,23 @@ let perfSamples = 0, slowSamples = 0, lastTune = 0;
 function tunePerformance(dtMs, nowMs) {
   if (!spark || nowMs - lastTune < 4000) return; perfSamples++; if (dtMs > 16.5) slowSamples++;
   if (perfSamples < 90) return;
-  if (slowSamples / perfSamples > 0.3) {
-    spark.lodSplatCount = Math.max(180000, spark.lodSplatCount - 35000);
-    spark.minSortIntervalMs = Math.min(54, spark.minSortIntervalMs + 4);
-    spark.maxPixelRadius = Math.max(48, spark.maxPixelRadius - 4);
-  }
+  if (slowSamples / perfSamples > 0.3) { spark.lodSplatCount = Math.max(180000, spark.lodSplatCount - 35000); spark.minSortIntervalMs = Math.min(54, spark.minSortIntervalMs + 4); spark.maxPixelRadius = Math.max(48, spark.maxPixelRadius - 4); }
   perfSamples = 0; slowSamples = 0; lastTune = nowMs;
 }
 
-xrTip.textContent = 'جاهز — ضع علامة الموافقة ثم اختر VR أو المعاينة السينمائية.';
+xrTip.textContent = 'جاهز — ضع علامة الموافقة ثم اختر VR أو المعاينة على الشاشة.';
 navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => {
-  xrTip.textContent = ok ? 'Meta Quest / WebXR جاهز — يدعم تتبّع اليدين بالكامل.' : 'لم يُكتشف جهاز VR — يمكنك الضغط على «معاينة سينمائية على الشاشة».';
+  xrTip.textContent = ok ? 'Meta Quest / WebXR جاهز — يدعم تتبّع اليدين.' : 'لم يُكتشف جهاز VR — يمكنك الضغط على «معاينة على الشاشة».';
 }).catch(() => {});
 
 async function beginExperience(useXR) {
-  audio.unlock();
-  score.init();
-  audio.playMusicLoop('./audio/motivation.mp3', MOTIVATION_VOLUME);
-  overlay.classList.add('hidden');
-  hudEl.classList.toggle('hidden', useXR);
-  cinemaOverlay.classList.toggle('vr-off', useXR);
-  cinemaOverlay.classList.toggle('active', !useXR);
-  started = true;
+  audio.unlock(); sfx.init(); audio.playMusicLoop('./audio/motivation.mp3', MOTIVATION_VOLUME);
+  overlay.classList.add('hidden'); hudEl.classList.toggle('hidden', useXR); started = true;
   if (useXR && navigator.xr) {
     try {
       const session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking', 'bounded-floor'] });
-      await renderer.xr.setSession(session);
-      session.addEventListener('end', () => {
-        hudEl.classList.remove('hidden');
-        cinemaOverlay.classList.remove('vr-off');
-        cinemaOverlay.classList.add('active');
-      });
-    } catch (err) {
-      say(`تعذّر تشغيل WebXR (${err.message}).`);
-      hudEl.classList.remove('hidden');
-      cinemaOverlay.classList.remove('vr-off');
-      cinemaOverlay.classList.add('active');
-    }
+      await renderer.xr.setSession(session); session.addEventListener('end', () => hudEl.classList.remove('hidden'));
+    } catch (err) { say(`تعذّر تشغيل WebXR (${err.message}).`); hudEl.classList.remove('hidden'); }
   }
   mountSceneDirect(1);
 }
@@ -1789,12 +1730,6 @@ renderer.setAnimationLoop(nowMs => {
   if (!inXR) controls.update();
   const activeCam = inXR ? renderer.xr.getCamera(camera) : camera;
   activeCam.getWorldPosition(headPos); activeCam.getWorldQuaternion(headQuat);
-
-  // Smooth cinematic tone-mapping exposure breathing
-  renderer.toneMappingExposure = THREE.MathUtils.lerp(renderer.toneMappingExposure, targetExposure, Math.min(1, dt * 1.4));
-  const breath = Math.sin(nowSec * 0.9) * 0.5 + 0.5;
-  cinemaLens.update(dt, headPos, headQuat, currentSceneId === 3 ? breath : breath * 0.25);
-
   const handState = hands.update(dt, nowSec, headPos, headQuat); shockwaves.update(dt);
   if (started) {
     sceneTime += dt;
@@ -1814,4 +1749,3 @@ addEventListener('resize', () => {
 </script>
 </body>
 </html>
-
