@@ -58,7 +58,7 @@
 
   #hud {
     position: fixed; z-index: 10; left: 12px; top: 12px;
-    max-width: min(410px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 12px;
+    max-width: min(420px, calc(100vw - 24px)); padding: 10px 12px; border-radius: 12px;
     border: 1px solid rgba(124, 240, 216, 0.25);
     background: rgba(6, 12, 22, 0.8); backdrop-filter: blur(8px);
     font-size: 12px; color: #c7d9ea;
@@ -165,27 +165,29 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as SparkMod from '@sparkjsdev/spark';
 
-import { AssetManager } from './models.js?v=7';
-import { HandSystem } from './hands.js?v=7';
-import { InteractionManager, createArabicTextPanel } from './interactions.js?v=7';
-import { TornCloth, FlyingPapers, PetalSystem } from './physics.js?v=7';
+import { AssetManager } from './models.js?v=8';
+import { HandSystem } from './hands.js?v=8';
+import { InteractionManager, createArabicTextPanel } from './interactions.js?v=8';
+import { TornCloth, FlyingPapers, PetalSystem } from './physics.js?v=8';
 import {
   StormEnvironment,
   RainSystem,
   LightningSystem,
+  ShockwaveRings,
   TransitionOverlay,
-  LightWave,
+  SpringAtmosphere,
   ParticleBurst,
   ButterflySystem,
   ShrinkingRoom,
   FloatingClocks,
   ShreddedPhoto,
+  CathedralOfLight,
   createMemoryCloud,
   createLightPortal,
   createMosqueAtmosphere,
   createSkyGradient,
   AudioEngine,
-} from './visuals.js?v=7';
+} from './visuals.js?v=8';
 
 // ===========================================================================
 // الإعدادات القابلة للتعديل
@@ -193,16 +195,16 @@ import {
 const HELP_CENTER_NAME = 'مركز الأمل للمساعدة والتعافي';
 const HELP_CENTER_PHONE = '+213 000 000 000';
 const INITIAL_LOD_SPLATS = 380000;
-const MOTIVATION_VOLUME = 0.52;
+const MOTIVATION_VOLUME = 0.54;
 
-// اتجاه ملفات .spz (0 أو Math.PI) — اضغط F للقلب المباشر أثناء التجربة
-const SPZ_ROTATION_X = { spring: 0, mosque: 0 };
+// mosque.spz مصحّح إلى Math.PI حتى لا يظهر مقلوباً!
+const SPZ_ROTATION_X = { spring: 0, mosque: Math.PI };
 
-// المدد المطلوبة بالثواني
-const SCENE1_WAIT_SEC = 25.0;
-const SCENE2_DURATION_SEC = 15.0;
-const SCENE3_WAIT_SEC = 25.0;
-const SCENE4_DURATION_SEC = 25.0;
+// تم تمديد كل مشهد +8 ثوانٍ مملوءة بأحداث ومؤثرات سينمائية حيّة
+const SCENE1_WAIT_SEC = 33.0;
+const SCENE2_DURATION_SEC = 23.0;
+const SCENE3_WAIT_SEC = 33.0;
+const SCENE4_DURATION_SEC = 33.0;
 
 const { SparkRenderer } = SparkMod;
 const canvas = document.querySelector('#view');
@@ -232,7 +234,7 @@ renderer.xr.setReferenceSpaceType('local-floor');
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x04060a);
-scene.fog = new THREE.Fog(0x09111c, 8.5, 28.0);
+scene.fog = new THREE.Fog(0x09111c, 9.5, 28.0);
 
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -264,16 +266,16 @@ const keyLight = new THREE.DirectionalLight(0xdfe8f7, 0.72); keyLight.position.s
 const rimLight = new THREE.DirectionalLight(0x8eb8e8, 0.62); rimLight.position.set(-3.0, 3.2, -5.0);
 scene.add(hemiLight, keyLight, rimLight);
 
-const lightWave = new LightWave(); scene.add(lightWave.mesh);
+const shockwaves = new ShockwaveRings(); scene.add(shockwaves.group);
 const transitionFX = new TransitionOverlay(); scene.add(transitionFX.mesh);
 
 // ---------------------------------------------------------------------------
-// Systems + Immediate Pre-decoding of spring.spz & mosque.spz (NO storm.spz!)
+// Systems + Pre-decoding
 // ---------------------------------------------------------------------------
 const audio = new AudioEngine();
 const assets = new AssetManager({ onLog: say });
 assets.loadDefaultSkeleton();
-assets.preloadAll(SPZ_ROTATION_X); // Starts decoding spring.spz & mosque.spz immediately!
+assets.preloadAll(SPZ_ROTATION_X);
 
 const hands = new HandSystem({ renderer, scene, camera, onChainClink: i => audio.playChainClink(i) });
 
@@ -288,7 +290,7 @@ const interactions = new InteractionManager({
 const sceneRoot = new THREE.Group(); scene.add(sceneRoot);
 let sceneTime = 0, sceneCleanup = [], sceneUpdateFn = null, sceneTriggerFn = null;
 
-const trans = { active: false, phase: 'idle', targetId: null, mode: 'dissolve', colorA: 0x05080d, colorB: 0xffe299, progress: 0, durationOut: 0.8, durationIn: 0.7 };
+const trans = { active: false, phase: 'idle', targetId: null, mode: 'dissolve', colorA: 0x05080d, colorB: 0xffe299, progress: 0, durationOut: 0.85, durationIn: 0.72 };
 
 function registerDispose(fn) { if (typeof fn === 'function') sceneCleanup.push(fn); }
 function clearActiveScene() {
@@ -296,6 +298,7 @@ function clearActiveScene() {
   activeEnvSplat = null;
   for (const fn of sceneCleanup) { try { fn(); } catch (e) { console.warn('[cleanup]', e); } }
   sceneCleanup = [];
+  sceneRoot.position.set(0, 0, 0);
   while (sceneRoot.children.length > 0) sceneRoot.remove(sceneRoot.children[0]);
   sceneUpdateFn = null; sceneTriggerFn = null; sceneTime = 0;
   hands.setChainWind(new THREE.Vector3(0, 0, 0));
@@ -303,10 +306,10 @@ function clearActiveScene() {
 
 function updateHudHighlight(id) {
   const names = {
-    1: '1 — العاصفة (25s)',
-    2: '2 — الربيع (15s)',
-    3: '3 — العمر الضائع (25s)',
-    4: '4 — من ينتظرك (25s)',
+    1: '1 — العاصفة (33s)',
+    2: '2 — الربيع (23s)',
+    3: '3 — العمر الضائع (33s)',
+    4: '4 — من ينتظرك (33s)',
     5: '5 — الباب المفتوح',
     calm: 'هدوء — استراحة آمنة',
   };
@@ -314,24 +317,37 @@ function updateHudHighlight(id) {
   hudEl.querySelectorAll('[data-jump]').forEach(btn => btn.classList.toggle('active', String(id) === btn.dataset.jump));
 }
 
+// Helper: creates a dramatic soft dark contact shadow under grounded characters
+function makeContactShadow(radius = 0.62) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+  const ctx = c.getContext('2d'), g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  g.addColorStop(0, 'rgba(0,0,0,0.68)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  const geo = new THREE.CircleGeometry(radius, 24).rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = 10;
+  return { mesh: m, dispose() { geo.dispose(); mat.dispose(); tex.dispose(); } };
+}
+
 // ---------------------------------------------------------------------------
-// SCENE 1: العاصفة (25s — NO storm.spz! Handcrafted thundercloud dome + streetlamp + hero)
+// SCENE 1: العاصفة (33s — visible full-body hero + thunder jolt + real 3D shatter rebirth!)
 // ---------------------------------------------------------------------------
 async function enterScene1() {
   clearActiveScene();
   currentSceneId = 1; updateHudHighlight(1); say('المشهد 1: العاصفة…');
   hands.restoreChain(); interactions.setPauseButtonVisible(true);
 
-  sky.mesh.visible = false; // StormEnvironment renders the full volumetric storm cloud dome!
+  sky.mesh.visible = false;
   scene.background.set(0x04070d);
-  scene.fog = new THREE.Fog(0x060b14, 9.5, 28.0);
-  scene.environmentIntensity = 0.5;
-  hemiLight.color.set(0x4b6a94); hemiLight.groundColor.set(0x0a0d12); hemiLight.intensity = 0.34;
-  keyLight.color.set(0x9abbe8); keyLight.intensity = 0.42;
-  rimLight.color.set(0x88b8ef); rimLight.intensity = 0.95;
+  scene.fog = new THREE.Fog(0x060b14, 10.5, 30.0);
+  scene.environmentIntensity = 0.52;
+  hemiLight.color.set(0x4b6a94); hemiLight.groundColor.set(0x0a0d12); hemiLight.intensity = 0.36;
+  keyLight.color.set(0x9abbe8); keyLight.intensity = 0.44;
+  rimLight.color.set(0x88b8ef); rimLight.intensity = 0.98;
 
   audio.fadeOutAll(0.8);
-  audio.playLoop('storm', './audio/storm.mp3', 0.46, 1.2); // blends nicely under motivation.mp3
+  audio.playLoop('storm', './audio/storm.mp3', 0.46, 1.2);
 
   const stormEnv = new StormEnvironment();
   sceneRoot.add(stormEnv.group); registerDispose(() => stormEnv.dispose());
@@ -339,25 +355,29 @@ async function enterScene1() {
   const rain = new RainSystem({ count: 1150, radius: 11.5, height: 9.5 });
   sceneRoot.add(rain.group); registerDispose(() => rain.dispose());
 
+  let worldShake = 0;
   const lightning = new LightningSystem({
-    onThunder: () => audio.playThunder(),
+    onThunder: () => { audio.playThunder(); worldShake = 0.65; }, // subtle world shake (never camera!)
     onFlash: (s, dir) => { rain.setFlash(s); stormEnv.setFlash(s, dir); },
   });
   lightning.active = true;
   sceneRoot.add(lightning.group); registerDispose(() => lightning.dispose());
 
   const cloth = new TornCloth({ cols: 18, rows: 22, width: 1.05, height: 1.38, poleHeight: 2.65 });
-  cloth.mesh.position.set(-1.58, 0, -2.55);
-  cloth.mesh.rotation.y = 0.42;
+  cloth.mesh.position.set(-1.58, 0, -2.55); cloth.mesh.rotation.y = 0.42;
   sceneRoot.add(cloth.mesh); registerDispose(() => cloth.dispose());
 
-  const papers = new FlyingPapers(36);
+  const papers = new FlyingPapers(40);
   sceneRoot.add(papers.mesh); registerDispose(() => papers.dispose());
 
-  // Dramatic chiaroscuro spotlight on hero character
-  const friendLight = new THREE.SpotLight(0xc2dcfa, 4.2, 8.5, 0.48, 0.65);
-  friendLight.position.set(0.8, 3.4, -0.5);
-  friendLight.target.position.set(0, 1.2, -2.45);
+  // Soft grounded contact shadow + tight rim spotlight framing myfriend clearly from feet to head!
+  const heroShadow = makeContactShadow(0.68);
+  heroShadow.mesh.position.set(0, 0.002, -2.45);
+  sceneRoot.add(heroShadow.mesh); registerDispose(() => heroShadow.dispose());
+
+  const friendLight = new THREE.SpotLight(0xc8e0ff, 4.6, 9.0, 0.52, 0.65);
+  friendLight.position.set(0.85, 3.6, -0.45);
+  friendLight.target.position.set(0, 1.15, -2.45);
   sceneRoot.add(friendLight, friendLight.target);
 
   let friend = null;
@@ -366,26 +386,31 @@ async function enterScene1() {
     fallbackPose: 'broken', fallbackColor: 0xbac4cf, fallbackEmissive: 0x1e2c3d,
   }).then(ch => {
     if (currentSceneId !== 1) { ch.dispose(); return; }
-    ch.object.position.set(0, 0, -2.45);
+    // Slight Y lift (+0.03) guarantees full feet & legs sit clearly above y = -0.02 asphalt!
+    ch.object.position.set(0, 0.03, -2.45);
     friend = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose());
   });
 
   const drug = await assets.loadDrugModel('./models/drug.glb');
   if (currentSceneId !== 1) { drug.dispose(); return; }
-  drug.object.position.set(0, 1.32, -1.0);
-  drug.object.visible = false;
+  drug.object.position.set(0, 1.32, -1.0); drug.object.visible = false;
   sceneRoot.add(drug.object); registerDispose(() => drug.dispose());
+
+  const drugGlow = new THREE.PointLight(0xff4e4e, 0, 4.0);
+  drugGlow.position.set(0, 1.32, -1.0);
+  sceneRoot.add(drugGlow);
 
   const touchLabel = createArabicTextPanel('المس هنا بيدك', {
     width: 0.72, fontSize: 48, textColor: '#fff4ec',
     glowColor: '#ffad96', borderColor: 'rgba(255, 173, 150, 0.58)', opacity: 0,
   });
-  touchLabel.mesh.position.set(0, 1.02, -1.0);
-  touchLabel.mesh.renderOrder = 32;
+  touchLabel.mesh.position.set(0, 1.0, -1.0); touchLabel.mesh.renderOrder = 32;
   sceneRoot.add(touchLabel.mesh); registerDispose(() => touchLabel.dispose());
 
-  const ashBurst = new ParticleBurst({ count: 320, size: 0.052, color: 0xaab2bc, additive: false });
-  sceneRoot.add(ashBurst.points); registerDispose(() => ashBurst.dispose());
+  const ashBurst = new ParticleBurst({ count: 340, size: 0.056, color: 0xaab2bc, additive: false });
+  const goldBurst = new ParticleBurst({ count: 380, size: 0.068, color: 0xffe296, additive: true });
+  sceneRoot.add(ashBurst.points, goldBurst.points);
+  registerDispose(() => { ashBurst.dispose(); goldBurst.dispose(); });
 
   const windVec = new THREE.Vector3(4.8, 0.35, 1.6);
   let phase = 'storm', phaseTimer = 0, hintShown = false;
@@ -394,7 +419,7 @@ async function enterScene1() {
     if (phase !== 'waiting') return;
     phase = 'cracking'; phaseTimer = 0;
     interactions.hideHint(); touchLabel.setOpacity(0);
-    say('تتشقق العلبة وتتبدّد رماداً…');
+    say('تتشقق العلبة… ويتوقف الزمن.');
   };
   sceneTriggerFn = () => {
     if (phase === 'storm') sceneTime = SCENE1_WAIT_SEC + 0.1;
@@ -402,17 +427,23 @@ async function enterScene1() {
   };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
+    if (worldShake > 0.01) {
+      worldShake = Math.max(0, worldShake - dt * 1.6);
+      sceneRoot.position.set((Math.random() - 0.5) * 0.03 * worldShake, (Math.random() - 0.5) * 0.02 * worldShake, 0);
+    } else sceneRoot.position.set(0, 0, 0);
+
     const gust = 0.85 + 0.6 * Math.sin(nowSec * 0.92) + 0.35 * Math.sin(nowSec * 2.5);
     windVec.set(4.8 * gust, 0.35 * gust, 1.75 * gust);
     hands.setChainWind(windVec);
 
-    stormEnv.update(nowSec);
+    stormEnv.update(nowSec, dt, rain.frozen);
     rain.update(dt, nowSec, headPos);
     lightning.update(dt);
     cloth.update(dt, nowSec, windVec);
     papers.update(dt, nowSec, windVec, rain.frozen);
     friend?.update(dt);
     ashBurst.update(dt);
+    goldBurst.update(dt);
 
     if (phase === 'storm') {
       if (sceneTime >= SCENE1_WAIT_SEC) {
@@ -423,45 +454,55 @@ async function enterScene1() {
       phaseTimer += dt;
       drug.object.position.y = 1.32 + Math.sin(nowSec * 2.1) * 0.032;
       drug.object.rotation.y += dt * 0.65;
-      touchLabel.setOpacity(Math.min(1, phaseTimer * 1.6));
-      touchLabel.lookAtFlat(headPos);
+      drugGlow.intensity = 1.8 + Math.sin(nowSec * 4.0) * 0.6;
+      friendLight.color.lerp(new THREE.Color(0xffc9b8), dt * 0.4);
+      touchLabel.setOpacity(Math.min(1, phaseTimer * 1.6)); touchLabel.lookAtFlat(headPos);
       const touch = interactions.checkTouch(pointers, drug.object.position, 0.28);
       if (touch.hit) {
-        if (touch.pointer?.index >= 0) hands.pulseHaptic(touch.pointer.index, 0.4, 100);
+        if (touch.pointer?.index >= 0) hands.pulseHaptic(touch.pointer.index, 0.45, 110);
         triggerTouch();
       } else if (!hintShown && phaseTimer >= 30.0) {
         hintShown = true;
-        interactions.showHint('على مهلك… مدّ يدك حين تكون مستعداً والمس العلبة.', new THREE.Vector3(0, 0.82, -1.04));
+        interactions.showHint('على مهلك… مدّ يدك حين تكون مستعداً والمس العلبة.', new THREE.Vector3(0, 0.8, -1.04));
       }
     } else if (phase === 'cracking') {
       phaseTimer += dt;
-      drug.object.position.x = (Math.random() - 0.5) * 0.03;
-      drug.object.scale.multiplyScalar(1 + dt * 0.22);
-      if (phaseTimer >= 0.4) {
-        drug.object.visible = false;
-        ashBurst.emit({ origin: drug.object.position, spread: 0.26, color: 0xaab2bc, wind: new THREE.Vector3(3.8, 0.45, 0.9), lift: 0.35, speed: 0.85, duration: 3.2 });
-        rain.frozen = true; lightning.active = false; audio.fadeOut('storm', 0.22);
+      drug.object.position.x = (Math.random() - 0.5) * 0.035;
+      drug.object.scale.multiplyScalar(1 + dt * 0.25);
+      if (phaseTimer >= 0.38) {
+        drug.object.visible = false; drugGlow.intensity = 0;
+        ashBurst.emit({ origin: drug.object.position, spread: 0.28, color: 0xaab2bc, wind: new THREE.Vector3(3.8, 0.45, 0.9), lift: 0.35, speed: 0.9, duration: 3.0 });
+        rain.frozen = true; lightning.active = false; audio.fadeOut('storm', 0.18);
         phase = 'frozen'; phaseTimer = 0;
       }
     } else if (phase === 'frozen') {
       phaseTimer += dt;
-      if (phaseTimer >= 0.9) {
-        lightWave.start(drug.object.position.clone());
-        audio.playChime(0.36);
-        phase = 'wave'; phaseTimer = 0;
+      // Frozen raindrops shimmer into liquid gold crystals during the dramatic pause!
+      const gAmt = THREE.MathUtils.clamp(phaseTimer / 0.85, 0, 1);
+      rain.setGoldenFreeze(gAmt);
+      if (phaseTimer >= 0.95) {
+        // Real physical 3D rebirth shockwave erupting outward around viewer!
+        shockwaves.fire(drug.object.position.clone(), 0xffe496);
+        goldBurst.emit({ origin: drug.object.position, spread: 0.45, color: 0xffe8a0, lift: 0.9, speed: 3.2, duration: 2.2 });
+        audio.playChime(0.42);
+        phase = 'rebirth'; phaseTimer = 0;
       }
-    } else if (phase === 'wave') {
-      const p = lightWave.update(dt);
-      rain.setIntensity(1 - p); papers.setIntensity(1 - p); stormEnv.setIntensity(1 - p * 0.6);
-      if (p >= 0.22 && !trans.active) {
-        transitionToScene(2, 'lightwave', 0xffe099, 0xfff3d0, 0.82, 0.72);
+    } else if (phase === 'rebirth') {
+      phaseTimer += dt;
+      const p = THREE.MathUtils.clamp(phaseTimer / 1.8, 0, 1);
+      stormEnv.setRebirth(p);
+      rain.setGoldenFreeze(1);
+      rain.setIntensity(1 - p * 0.65);
+      papers.setIntensity(1 - p);
+      if (phaseTimer >= 0.72 && !trans.active) {
+        transitionToScene(2, 'lightwave', 0xffe099, 0xfff8dc, 0.92, 0.9);
       }
     }
   };
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 2: الربيع (15s — pre-decoded spring.spz displays instantaneously!)
+// SCENE 2: الربيع (23s — golden god-rays, pollen, sparkle butterfly trail -> ash vortex!)
 // ---------------------------------------------------------------------------
 async function enterScene2() {
   clearActiveScene();
@@ -471,11 +512,11 @@ async function enterScene2() {
   sky.mesh.visible = true;
   scene.background.set(0x78b8e4);
   scene.fog = new THREE.Fog(0xf5dfbe, 12.0, 36.0);
-  scene.environmentIntensity = 0.95;
+  scene.environmentIntensity = 0.96;
   sky.setColors(0x529bd6, 0xffe2b0);
   hemiLight.color.set(0xfff1d6); hemiLight.groundColor.set(0x759962); hemiLight.intensity = 1.05;
-  keyLight.color.set(0xffda94); keyLight.intensity = 1.4;
-  rimLight.color.set(0xffe7b8); rimLight.intensity = 0.45;
+  keyLight.color.set(0xffda94); keyLight.intensity = 1.42;
+  rimLight.color.set(0xffe7b8); rimLight.intensity = 0.48;
 
   audio.fadeOutAll(0.8);
   audio.playLoop('spring', './audio/spring.mp3', 0.44, 1.4);
@@ -486,19 +527,19 @@ async function enterScene2() {
   );
   sceneRoot.add(meadow); registerDispose(() => { meadow.geometry.dispose(); meadow.material.dispose(); });
 
-  // Already pre-decoded in background during Scene 1 -> mounts immediately!
   assets.loadSplat('./models/spring.spz', { rotationX: SPZ_ROTATION_X.spring }).then(env => {
-    if (!env) return;
-    if (currentSceneId !== 2) return;
+    if (!env || currentSceneId !== 2) return;
     activeEnvSplat = env; env.setOpacity(1); meadow.visible = false;
     sceneRoot.add(env.object);
-    say('المشهد 2: spring.spz جاهز.');
   });
+
+  const springAtmo = new SpringAtmosphere();
+  sceneRoot.add(springAtmo.group); registerDispose(() => springAtmo.dispose());
 
   const butterflies = new ButterflySystem(14); butterflies.resetHero();
   sceneRoot.add(butterflies.group); registerDispose(() => butterflies.dispose());
 
-  const petals = new PetalSystem(260);
+  const petals = new PetalSystem(280);
   sceneRoot.add(petals.mesh); registerDispose(() => petals.dispose());
 
   const springLine = createArabicTextPanel('الحياة لم تنتهِ… ما زال هناك ربيع ينتظرك', {
@@ -508,25 +549,31 @@ async function enterScene2() {
   springLine.mesh.position.set(0, 1.82, -1.55); springLine.mesh.renderOrder = 32;
   sceneRoot.add(springLine.mesh); registerDispose(() => springLine.dispose());
 
-  sceneTriggerFn = () => { if (!trans.active) transitionToScene(3, 'melt', 0x1c1e22, 0xf29f66, 1.05, 0.78); };
+  sceneTriggerFn = () => { if (!trans.active) transitionToScene(3, 'melt', 0x16181e, 0xff9b4a, 0.95, 0.85); };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
-    lightWave.update(dt);
+    springAtmo.update(dt, nowSec);
     butterflies.update(dt, nowSec, pointers);
     petals.update(dt, nowSec, hands.getHandPositions());
 
-    const textAlpha = sceneTime < 1.5 ? sceneTime / 1.5 : sceneTime > 11.5 ? Math.max(0, 1 - (sceneTime - 11.5) / 2.2) : 1;
+    const textAlpha = sceneTime < 1.8 ? sceneTime / 1.8 : sceneTime > 17.5 ? Math.max(0, 1 - (sceneTime - 17.5) / 2.6) : 1;
     springLine.setOpacity(textAlpha * 0.94); springLine.lookAtFlat(headPos);
 
-    if (sceneTime >= SCENE2_DURATION_SEC - 1.1) {
-      petals.melting = true;
-      if (!trans.active) transitionToScene(3, 'melt', 0x1c1e22, 0xf29f66, 1.08, 0.82);
+    // Final 3.5s: world subtly drains cold into ash before turbulent vortex transition
+    if (sceneTime >= SCENE2_DURATION_SEC - 3.5) {
+      const drainP = THREE.MathUtils.clamp((sceneTime - (SCENE2_DURATION_SEC - 3.5)) / 3.0, 0, 1);
+      springAtmo.setDesaturate(drainP);
+      sky.setColors(new THREE.Color(0x529bd6).lerp(new THREE.Color(0x282c34), drainP), new THREE.Color(0xffe2b0).lerp(new THREE.Color(0x3a3c42), drainP));
+      petals.melting = drainP > 0.35;
+      if (sceneTime >= SCENE2_DURATION_SEC - 1.2 && !trans.active) {
+        transitionToScene(3, 'melt', 0x16181e, 0xff9b4a, 1.0, 0.85);
+      }
     }
   };
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 3: العمر الضائع (25s — steel-beam walls + clocks with arrows + jagged ShreddedPhoto!)
+// SCENE 3: العمر الضائع (33s — 3 hydraulic wall slams + giant racing clock + projector lightboxes!)
 // ---------------------------------------------------------------------------
 async function enterScene3() {
   clearActiveScene();
@@ -534,53 +581,59 @@ async function enterScene3() {
   interactions.setPauseButtonVisible(true);
 
   sky.mesh.visible = true;
-  scene.background.set(0x181a1f);
-  scene.fog = new THREE.Fog(0x1c1f24, 6.0, 18.0);
+  scene.background.set(0x16181d);
+  scene.fog = new THREE.Fog(0x191c22, 6.5, 20.0);
   scene.environmentIntensity = 0.48;
-  sky.setColors(0x16181e, 0x24272e);
-  hemiLight.color.set(0xbfcad8); hemiLight.groundColor.set(0x1d2026); hemiLight.intensity = 0.36;
-  keyLight.color.set(0xdbe3ee); keyLight.intensity = 0.42;
+  sky.setColors(0x14161c, 0x22252c);
+  hemiLight.color.set(0xbfcad8); hemiLight.groundColor.set(0x1d2026); hemiLight.intensity = 0.34;
+  keyLight.color.set(0xdbe3ee); keyLight.intensity = 0.4;
   rimLight.intensity = 0.25;
   audio.fadeOutAll(0.8);
-  audio.playWallScrape(2.2);
 
-  const room = new ShrinkingRoom({ startRadius: 4.2, minRadius: 1.62, height: 3.5 });
+  const room = new ShrinkingRoom({ startRadius: 4.6, minRadius: 1.62, height: 3.6 });
   sceneRoot.add(room.group); registerDispose(() => room.dispose());
 
+  // Giant monumental backdrop clock + 6 orbiting clocks with real racing/stopping arrows!
   const clocks = new FloatingClocks(6);
   sceneRoot.add(clocks.group); registerDispose(() => clocks.dispose());
 
   const manifest = await assets.loadPictureManifest();
   if (currentSceneId !== 3) return;
 
+  // Suspended illuminated museum lightbox frames hanging by steel cables with projector beams!
+  const cableMat = new THREE.MeshBasicMaterial({ color: 0x3b4048, transparent: true, opacity: 0 });
+  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe4b5, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const cableGeo = new THREE.CylinderGeometry(0.005, 0.005, 2.2, 5);
+  const beamGeo = new THREE.ConeGeometry(0.56, 2.4, 16, 1, true);
+  registerDispose(() => { cableGeo.dispose(); cableMat.dispose(); beamGeo.dispose(); beamMat.dispose(); });
+
   const frameItems = [];
   for (let i = 0; i < manifest.frames.length; i++) {
     const tex = await assets.loadTextureSafe(manifest.frames[i], 'frame', `لحظة ${i + 1}`);
     if (currentSceneId !== 3) return;
     const fg = new THREE.Group();
-    const borderMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.42, metalness: 0.45, transparent: true, opacity: 0 });
-    const borderGeo = new THREE.BoxGeometry(0.76, 0.58, 0.03);
+    const borderMat = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.35, metalness: 0.65, transparent: true, opacity: 0 });
+    const borderGeo = new THREE.BoxGeometry(0.82, 0.62, 0.045);
     const picMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, toneMapped: false });
-    const picGeo = new THREE.PlaneGeometry(0.68, 0.50);
-    const picMesh = new THREE.Mesh(picGeo, picMat); picMesh.position.z = 0.018;
-    fg.add(new THREE.Mesh(borderGeo, borderMat), picMesh); fg.renderOrder = 22;
+    const picGeo = new THREE.PlaneGeometry(0.72, 0.52);
+    const picMesh = new THREE.Mesh(picGeo, picMat); picMesh.position.z = 0.025;
+    const cable = new THREE.Mesh(cableGeo, cableMat); cable.position.set(0, 1.4, 0);
+    const projBeam = new THREE.Mesh(beamGeo, beamMat); projBeam.position.set(0, 0.55, 0.28); projBeam.rotation.x = 0.22;
+    fg.add(new THREE.Mesh(borderGeo, borderMat), picMesh, cable, projBeam); fg.renderOrder = 22;
 
-    const spread = Math.min(1.65, Math.max(0.7, (manifest.frames.length - 1) * 0.62));
+    const spread = Math.min(1.68, Math.max(0.7, (manifest.frames.length - 1) * 0.68));
     const angle = manifest.frames.length === 1 ? 0 : -spread * 0.5 + (i / (manifest.frames.length - 1)) * spread;
-    fg.position.set(Math.sin(angle) * 1.36, 1.5 + (i % 2) * 0.14, -Math.cos(angle) * 1.36);
+    fg.position.set(Math.sin(angle) * 1.35, 1.54 + (i % 2) * 0.14, -Math.cos(angle) * 1.35);
     sceneRoot.add(fg);
-    frameItems.push({ group: fg, picMat, borderMat });
+    frameItems.push({ group: fg, picMat, borderMat, phase: i * 1.3, baseY: fg.position.y });
     registerDispose(() => { borderGeo.dispose(); borderMat.dispose(); picGeo.dispose(); picMat.dispose(); });
   }
 
-  // Irregular jagged Voronoi torn paper shreds — NO squares, NO dark patches!
   const familyTex = await assets.loadTextureSafe(manifest.family, 'family', 'العائلة');
   if (currentSceneId !== 3) return;
-  const familyPhoto = new ShreddedPhoto(familyTex, { width: 1.28, height: 0.96, count: 26 });
-  familyPhoto.group.position.set(0, 1.54, -1.36);
-  familyPhoto.group.visible = false;
-  sceneRoot.add(familyPhoto.group);
-  registerDispose(() => familyPhoto.dispose());
+  const familyPhoto = new ShreddedPhoto(familyTex, { width: 1.28, height: 0.96, count: 28 });
+  familyPhoto.group.position.set(0, 1.54, -1.36); familyPhoto.group.visible = false;
+  sceneRoot.add(familyPhoto.group); registerDispose(() => familyPhoto.dispose());
 
   const touchLabel = createArabicTextPanel('المس الصورة لتجتمع', {
     width: 0.72, fontSize: 44, textColor: '#fff8ec',
@@ -593,14 +646,16 @@ async function enterScene3() {
   for (const dx of [-0.46, 0, 0.46]) for (const dy of [-0.34, 0, 0.34]) hitboxOffsets.push(new THREE.Vector3(dx, dy, 0));
   const _hbPt = new THREE.Vector3();
 
-  let phase = 'narrowing', phaseTimer = 0, tickTimer = 0, tickInterval = 0.75, scrapeTick = 0, heartbeatTimer = 0, hintShown = false;
+  let phase = 'narrowing', phaseTimer = 0, tickTimer = 0, heartbeatTimer = 0, hintShown = false;
+  let slamStage = 0, jolt = 0;
 
   const triggerFamilyTouch = () => {
     if (phase !== 'waiting') return;
     phase = 'assembling'; phaseTimer = 0;
     interactions.hideHint(); touchLabel.setOpacity(0);
     familyPhoto.setState('assembling');
-    audio.playHeartbeat(0.66);
+    shockwaves.fire(familyPhoto.group.position.clone(), 0xffd78c);
+    audio.playHeartbeat(0.68);
     say('تتجمع قصاصات الصورة كاملةً وواضحة…');
   };
   sceneTriggerFn = () => {
@@ -609,42 +664,57 @@ async function enterScene3() {
   };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
-    const slowFactor = THREE.MathUtils.lerp(1.0, 0.25, THREE.MathUtils.clamp(sceneTime / 22, 0, 1));
-    clocks.update(nowSec, headPos, slowFactor);
+    // Clock arrows race wildly during lost years, then grind slow!
+    const raceSpeed = sceneTime < 22 ? Math.sin(Math.min(Math.PI, (sceneTime / 22) * Math.PI)) * 0.18 : 0;
+    clocks.update(nowSec, headPos, raceSpeed);
 
     if (phase === 'narrowing') {
-      const moveP = THREE.MathUtils.clamp((sceneTime - 0.5) / 14.5, 0, 1);
-      const moving = sceneTime >= 0.5 && sceneTime < 15.0;
-      const radius = THREE.MathUtils.lerp(4.2, 1.62, moveP * moveP * (3 - 2 * moveP));
+      // 3 heavy dramatic hydraulic slams! (4.6 -> 3.4 -> 2.4 -> 1.62m)
+      let radius = 4.6, moving = false;
+      if (sceneTime >= 1.0 && sceneTime < 6.5) {
+        const p = (sceneTime - 1.0) / 5.5; radius = THREE.MathUtils.lerp(4.6, 3.35, p * p); moving = true;
+        if (slamStage < 1) { slamStage = 1; jolt = 0.85; audio.playHydraulicSlam(); }
+      } else if (sceneTime >= 6.5 && sceneTime < 10.5) { radius = 3.35; }
+      else if (sceneTime >= 10.5 && sceneTime < 15.5) {
+        const p = (sceneTime - 10.5) / 5.0; radius = THREE.MathUtils.lerp(3.35, 2.35, p * p); moving = true;
+        if (slamStage < 2) { slamStage = 2; jolt = 1.0; audio.playHydraulicSlam(); }
+      } else if (sceneTime >= 15.5 && sceneTime < 19.0) { radius = 2.35; }
+      else if (sceneTime >= 19.0 && sceneTime < 23.5) {
+        const p = (sceneTime - 19.0) / 4.5; radius = THREE.MathUtils.lerp(2.35, 1.62, p * p); moving = true;
+        if (slamStage < 3) { slamStage = 3; jolt = 1.2; audio.playHydraulicSlam(); }
+      } else if (sceneTime >= 23.5) { radius = 1.62; }
+
+      jolt = Math.max(0, jolt - dt * 1.6);
       let roomAlpha = 0.98;
       if (sceneTime < 1.5) roomAlpha = (sceneTime / 1.5) * 0.98;
-      else if (sceneTime > 19) roomAlpha = Math.max(0, 0.98 * (1 - (sceneTime - 19) / 5.0));
-      room.setState({ radius, opacity: roomAlpha, time: nowSec, moving, dt });
+      else if (sceneTime > 26.5) roomAlpha = Math.max(0, 0.98 * (1 - (sceneTime - 26.5) / 5.5));
+      room.setState({ radius, opacity: roomAlpha, time: nowSec, moving, dt, jolt });
 
-      if (moving) {
-        scrapeTick += dt;
-        if (scrapeTick >= 3.2) { scrapeTick = 0; audio.playWallScrape(1.4); }
-      }
-
-      const clockAlpha = THREE.MathUtils.clamp(sceneTime / 2.2, 0, 1) * (sceneTime > 22 ? Math.max(0, 1 - (sceneTime - 22) / 3) : 1);
+      const clockAlpha = THREE.MathUtils.clamp(sceneTime / 2.2, 0, 1) * (sceneTime > 28 ? Math.max(0, 1 - (sceneTime - 28) / 4.5) : 1);
       clocks.setOpacity(clockAlpha);
-      tickInterval = THREE.MathUtils.lerp(0.75, 2.25, THREE.MathUtils.clamp(sceneTime / 22, 0, 1));
+      const tickInterval = THREE.MathUtils.lerp(0.32, 2.2, THREE.MathUtils.clamp(sceneTime / 28, 0, 1));
       tickTimer += dt;
-      if (tickTimer >= tickInterval && sceneTime < 23.5) { tickTimer = 0; clocks.tickStep(); audio.playClockTick(0.28 * clockAlpha); }
+      if (tickTimer >= tickInterval && sceneTime < 30.5) { tickTimer = 0; clocks.tickStep(); audio.playClockTick(0.28 * clockAlpha); }
 
+      // Suspended museum lightboxes gently swaying with projector beam highlights
+      const frameGlobal = sceneTime > 2.5 && sceneTime < 28 ? 1 : 0;
+      cableMat.opacity = THREE.MathUtils.lerp(cableMat.opacity, frameGlobal * 0.65, dt * 1.8);
+      beamMat.opacity = THREE.MathUtils.lerp(beamMat.opacity, frameGlobal * 0.085, dt * 1.8);
       frameItems.forEach((f, idx) => {
-        const start = 2.0 + idx * 2.8;
-        const a = sceneTime > start && sceneTime < 21.5 ? Math.min(0.98, (sceneTime - start) / 1.4) : Math.max(0, f.picMat.opacity - dt * 0.9);
-        f.picMat.opacity = a; f.borderMat.opacity = a; f.group.lookAt(headPos);
+        const start = 2.5 + idx * 3.4;
+        const a = sceneTime > start && sceneTime < 28.0 ? Math.min(0.98, (sceneTime - start) / 1.2) : Math.max(0, f.picMat.opacity - dt * 0.9);
+        f.picMat.opacity = a; f.borderMat.opacity = a;
+        f.group.position.y = f.baseY + Math.sin(nowSec * 1.1 + f.phase) * 0.04;
+        f.group.lookAt(headPos);
       });
 
-      if (sceneTime >= 18.5) { familyPhoto.group.visible = true; familyPhoto.update(dt, nowSec); }
+      if (sceneTime >= 25.5) { familyPhoto.group.visible = true; familyPhoto.update(dt, nowSec); }
       if (sceneTime >= SCENE3_WAIT_SEC) { phase = 'waiting'; phaseTimer = 0; familyPhoto.group.visible = true; say('المشهد 3: المس أي جزء من الصورة.'); }
     } else if (phase === 'waiting') {
       phaseTimer += dt;
-      room.setState({ radius: 1.62, opacity: 0, time: nowSec, moving: false, dt });
-      clocks.setOpacity(0);
-      frameItems.forEach(f => { f.picMat.opacity = Math.max(0, f.picMat.opacity - dt * 1.4); f.borderMat.opacity = f.picMat.opacity; });
+      room.setState({ radius: 1.62, opacity: 0, time: nowSec, moving: false, dt, jolt: 0 });
+      clocks.setOpacity(0); cableMat.opacity = 0; beamMat.opacity = 0;
+      frameItems.forEach(f => { f.picMat.opacity = Math.max(0, f.picMat.opacity - dt * 1.6); f.borderMat.opacity = f.picMat.opacity; });
       familyPhoto.update(dt, nowSec);
       touchLabel.setOpacity(Math.min(1, phaseTimer * 1.8)); touchLabel.lookAtFlat(headPos);
 
@@ -662,17 +732,17 @@ async function enterScene3() {
     } else if (phase === 'assembling') {
       phaseTimer += dt; familyPhoto.update(dt, nowSec);
       heartbeatTimer += dt;
-      if (heartbeatTimer >= 1.35 && phaseTimer < 4.0) { heartbeatTimer = 0; audio.playHeartbeat(0.58); }
+      if (heartbeatTimer >= 1.35 && phaseTimer < 4.0) { heartbeatTimer = 0; audio.playHeartbeat(0.6); }
       if (phaseTimer >= 4.2) { phase = 'orbiting'; phaseTimer = 0; familyPhoto.setState('orbiting'); }
     } else if (phase === 'orbiting') {
       phaseTimer += dt; familyPhoto.update(dt, nowSec);
-      if (phaseTimer >= 3.8 && !trans.active) transitionToScene(4, 'dissolve', 0x030407, 0x0b0e14, 0.9, 0.75);
+      if (phaseTimer >= 3.8 && !trans.active) transitionToScene(4, 'dissolve', 0x020306, 0x261e14, 0.9, 0.8);
     }
   };
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 4: من ينتظرك (25s — mom.fbx & dad.fbx + rising light + hazy memories)
+// SCENE 4: من ينتظرك (33s — CathedralOfLight + glowing soul-threads + converging embers!)
 // ---------------------------------------------------------------------------
 async function enterScene4() {
   clearActiveScene();
@@ -681,24 +751,34 @@ async function enterScene4() {
 
   sky.mesh.visible = true;
   scene.background.set(0x020306);
-  scene.fog = new THREE.Fog(0x020306, 9.0, 26.0);
-  scene.environmentIntensity = 0.25;
-  sky.setColors(0x020305, 0x05070c);
-  hemiLight.color.set(0x4a3d32); hemiLight.groundColor.set(0x090a0d); hemiLight.intensity = 0.2;
-  keyLight.intensity = 0.12; rimLight.intensity = 0.22;
+  scene.fog = new THREE.Fog(0x020306, 10.0, 28.0);
+  scene.environmentIntensity = 0.42;
+  sky.setColors(0x020305, 0x08070d);
+  hemiLight.color.set(0x524234); hemiLight.groundColor.set(0x090a0d); hemiLight.intensity = 0.24;
+  keyLight.intensity = 0.14; rimLight.intensity = 0.28;
   audio.fadeOutAll(0.8);
 
+  const cathedral = new CathedralOfLight();
+  sceneRoot.add(cathedral.group); registerDispose(() => cathedral.dispose());
+
   const footPool = new THREE.Mesh(
-    new THREE.CircleGeometry(1.18, 40).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xffdfab, transparent: true, opacity: 0.28, depthWrite: false })
+    new THREE.CircleGeometry(1.22, 40).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffdfab, transparent: true, opacity: 0.3, depthWrite: false })
   );
   footPool.position.y = 0.008;
   sceneRoot.add(footPool); registerDispose(() => { footPool.geometry.dispose(); footPool.material.dispose(); });
 
-  const momLight = new THREE.PointLight(0xffcb8a, 3.2, 5.2);
-  const dadLight = new THREE.PointLight(0xffd6a0, 3.2, 5.2);
-  const bridgeLight = new THREE.PointLight(0xffe6b0, 0, 6.0); bridgeLight.position.set(0, 1.35, -1.3);
+  const momLight = new THREE.PointLight(0xffcb8a, 3.6, 5.8);
+  const dadLight = new THREE.PointLight(0xffd6a0, 3.6, 5.8);
+  const bridgeLight = new THREE.PointLight(0xffe6b0, 0, 6.5); bridgeLight.position.set(0, 1.35, -1.2);
   sceneRoot.add(momLight, dadLight, bridgeLight);
+
+  // Two descending volumetric sky-beams dropping onto Mom & Dad like golden halos!
+  const skyBeamGeo = new THREE.ConeGeometry(0.95, 7.2, 18, 1, true);
+  const skyBeamMat = new THREE.MeshBasicMaterial({ color: 0xffe2a3, transparent: true, opacity: 0.09, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const momBeam = new THREE.Mesh(skyBeamGeo, skyBeamMat);
+  const dadBeam = new THREE.Mesh(skyBeamGeo, skyBeamMat);
+  sceneRoot.add(momBeam, dadBeam); registerDispose(() => { skyBeamGeo.dispose(); skyBeamMat.dispose(); });
 
   let mom = null, dad = null;
   assets.loadVSplatCharacter({
@@ -706,17 +786,17 @@ async function enterScene4() {
     fallbackPose: 'openArms', fallbackColor: 0xf0d6be, fallbackEmissive: 0x4b321d,
   }).then(ch => {
     if (currentSceneId !== 4) { ch.dispose(); return; }
-    ch.object.position.set(-0.76, 0, -4.4); mom = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose());
+    ch.object.position.set(-0.78, 0.02, -4.6); mom = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose());
   });
   assets.loadVSplatCharacter({
     modelUrl: './models/dad.vsplat', animUrl: './models/dad.fbx',
     fallbackPose: 'openArms', fallbackColor: 0xe3cfb8, fallbackEmissive: 0x3b2c1d,
   }).then(ch => {
     if (currentSceneId !== 4) { ch.dispose(); return; }
-    ch.object.position.set(0.76, 0, -4.4); dad = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose());
+    ch.object.position.set(0.78, 0.02, -4.6); dad = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose());
   });
 
-  const riseBurst = new ParticleBurst({ count: 380, size: 0.052, color: 0xffe8a8, additive: true });
+  const riseBurst = new ParticleBurst({ count: 420, size: 0.058, color: 0xffe8a8, additive: true });
   sceneRoot.add(riseBurst.points); registerDispose(() => riseBurst.dispose());
 
   const manifest = await assets.loadPictureManifest();
@@ -725,50 +805,70 @@ async function enterScene4() {
   for (let i = 0; i < manifest.memories.length; i++) {
     const tex = await assets.loadTextureSafe(manifest.memories[i], 'memory', `ذكرى دافئة ${i + 1}`);
     if (currentSceneId !== 4) return;
-    const cloud = createMemoryCloud(tex, 0.92);
+    const cloud = createMemoryCloud(tex, 0.96);
     sceneRoot.add(cloud.mesh);
-    memories.push({ cloud, startTime: 2.0 + i * 5.2, side: i % 2 === 0 ? -1 : 1, height: 1.54 + (i % 3) * 0.2 });
+    memories.push({ cloud, startTime: 3.0 + i * 6.2, side: i % 2 === 0 ? -1 : 1, height: 1.56 + (i % 3) * 0.22 });
     registerDispose(() => cloud.dispose());
   }
 
   let parentsDissolved = false, dissolveTimer = 0;
-  const midParents = new THREE.Vector3();
+  const midParents = new THREE.Vector3(), momHand = new THREE.Vector3(), dadHand = new THREE.Vector3(), viewerHand = new THREE.Vector3(0, 1.25, -0.55);
+  const portalPoint = new THREE.Vector3(0, 1.75, -3.6);
 
   sceneTriggerFn = () => {
     if (!parentsDissolved) {
       parentsDissolved = true; dissolveTimer = 0;
-      riseBurst.emit({ origin: new THREE.Vector3(0, 1.15, -1.8), spread: 1.4, color: 0xffe9ad, lift: 1.2, speed: 0.45, duration: 5.5 });
-      mom?.setOpacity(0); dad?.setOpacity(0); audio.playChime(0.32);
+      shockwaves.fire(new THREE.Vector3(0, 1.3, -1.75), 0xffe5a8);
+      riseBurst.emit({ origin: new THREE.Vector3(0, 1.15, -1.8), spread: 1.4, color: 0xffe9ad, lift: 1.15, speed: 0.65, duration: 5.8, convergeTarget: portalPoint });
+      mom?.setOpacity(0); dad?.setOpacity(0); skyBeamMat.opacity = 0; audio.playChime(0.36);
     } else if (!trans.active) transitionToScene(5, 'lightwave', 0x05070c, 0xffe5a8, 0.95, 0.85);
   };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
+    cathedral.update(dt, nowSec);
     mom?.update(dt); dad?.update(dt); riseBurst.update(dt);
+
     if (!parentsDissolved) {
-      const zPos = THREE.MathUtils.lerp(-4.4, -1.72, THREE.MathUtils.clamp(sceneTime / 9.5, 0, 1));
+      const zPos = THREE.MathUtils.lerp(-4.6, -1.72, THREE.MathUtils.clamp(sceneTime / 14.0, 0, 1));
       if (mom) { mom.object.position.z = zPos; momLight.position.set(mom.object.position.x, 1.68, zPos + 0.6); }
       if (dad) { dad.object.position.z = zPos; dadLight.position.set(dad.object.position.x, 1.68, zPos + 0.6); }
+      momBeam.position.set(-0.78, 3.5, zPos); dadBeam.position.set(0.78, 3.5, zPos);
+
       midParents.set(0, 1.28, zPos);
       const reach = interactions.checkDistanceTo(pointers, midParents);
-      const glowFactor = THREE.MathUtils.clamp((1.95 - reach.dist) / 0.8, 0, 1);
-      bridgeLight.intensity = glowFactor * 4.5;
-      if (sceneTime > 4 && glowFactor > 0.72) {
+      const glowFactor = THREE.MathUtils.clamp((2.2 - reach.dist) / 0.9, 0, 1);
+      bridgeLight.intensity = 1.2 + glowFactor * 5.0;
+
+      // Golden luminous soul-threads connecting Mom & Dad's outstretched hands to viewer!
+      momHand.set(-0.55, 1.28, zPos + 0.28); dadHand.set(0.55, 1.28, zPos + 0.28);
+      if (reach.pointer && reach.pointer.handedness !== 'desktop') viewerHand.copy(reach.pointer.palmPos);
+      else viewerHand.set(headPos.x, Math.max(1.12, headPos.y - 0.3), headPos.z - 0.52);
+      const threadPower = THREE.MathUtils.clamp((sceneTime - 2.0) / 4.0, 0, 1) * (0.28 + glowFactor * 0.72);
+      cathedral.updateThreads(momHand, dadHand, viewerHand, threadPower, nowSec);
+
+      if (sceneTime > 6 && glowFactor > 0.72) {
         parentsDissolved = true; dissolveTimer = 0;
-        riseBurst.emit({ origin: midParents.clone(), spread: 1.45, color: 0xffeba8, lift: 1.15, speed: 0.45, duration: 5.5 });
-        audio.playChime(0.34); say('يتحول الشوق إلى نور يرتفع…');
+        shockwaves.fire(midParents.clone(), 0xffe5a8);
+        riseBurst.emit({ origin: midParents.clone(), spread: 1.45, color: 0xffeba8, lift: 1.15, speed: 0.65, duration: 5.8, convergeTarget: portalPoint });
+        audio.playChime(0.38); say('تتصاعد ذرات النور نحو البوابة…');
       }
     } else {
       dissolveTimer += dt;
       const fade = Math.max(0, 1 - dissolveTimer / 1.8);
-      mom?.setOpacity(fade); dad?.setOpacity(fade);
-      momLight.intensity = fade * 3.2; dadLight.intensity = fade * 3.2; bridgeLight.intensity = fade * 4.0;
+      mom?.setOpacity(fade); dad?.setOpacity(fade); skyBeamMat.opacity = fade * 0.09;
+      momLight.intensity = fade * 3.6; dadLight.intensity = fade * 3.6; bridgeLight.intensity = fade * 4.2;
+      cathedral.updateThreads(momHand, dadHand, viewerHand, 0, nowSec);
     }
 
     for (const m of memories) {
       const localT = sceneTime - m.startTime;
-      if (localT < 0 || localT > 8.5) { m.cloud.update(nowSec, 0); continue; }
-      const p = localT / 8.5;
-      m.cloud.mesh.position.set(m.side * THREE.MathUtils.lerp(1.22, 0.34, p), m.height + Math.sin(nowSec * 0.9) * 0.08, THREE.MathUtils.lerp(-5.2, -1.08, p));
+      if (localT < 0 || localT > 9.5) { m.cloud.update(nowSec, 0); continue; }
+      const p = localT / 9.5;
+      m.cloud.mesh.position.set(
+        m.side * (1.28 * Math.cos(p * 1.1) + 0.15),
+        m.height + Math.sin(p * Math.PI) * 0.22,
+        THREE.MathUtils.lerp(-5.6, -1.08, p)
+      );
       m.cloud.mesh.lookAt(headPos);
       const alpha = p < 0.2 ? p / 0.2 : p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1;
       m.cloud.update(nowSec, alpha * 0.96);
@@ -779,7 +879,7 @@ async function enterScene4() {
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 5: الباب المفتوح (FIXED mosque.spz visibility — ALWAYS reveals in ALL phases!)
+// SCENE 5: الباب المفتوح (FIXED mosque.spz upright Math.PI + shockwave shatter!)
 // ---------------------------------------------------------------------------
 async function enterScene5() {
   clearActiveScene();
@@ -799,16 +899,14 @@ async function enterScene5() {
   const portal = createLightPortal(); sceneRoot.add(portal.group); registerDispose(() => portal.dispose());
   const mosqueAtmo = createMosqueAtmosphere(); sceneRoot.add(mosqueAtmo.group); registerDispose(() => mosqueAtmo.dispose());
 
-  // Track mosque.spz reveal continuously across ALL phases so it NEVER gets stuck at opacity 0!
   let mosqueEnv = null, mosqueReveal = 0;
   assets.loadSplat('./models/mosque.spz', { rotationX: SPZ_ROTATION_X.mosque }).then(env => {
     if (!env) { say('تعذّر تحميل models/mosque.spz — راجع المسار.'); return; }
     if (currentSceneId !== 5) return;
-    activeEnvSplat = env;
-    mosqueEnv = env;
+    activeEnvSplat = env; mosqueEnv = env;
     env.setOpacity(Math.max(0.02, mosqueReveal));
     sceneRoot.add(env.object);
-    say('تم تحميل mosque.spz بنجاح (اضغط F إن كان مقلوباً).');
+    say('تم تحميل mosque.spz بنجاح (الاتجاه مصحّح — اضغط F للقلب إن لزم).');
   });
 
   const heroMushafAsset = await assets.loadQuranModel('./models/quran.glb');
@@ -835,14 +933,14 @@ async function enterScene5() {
 
   const ayahPanel = createArabicTextPanel(
     '«قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ»\n[الزمر: 53]',
-    { width: 1.38, fontSize: 44, textColor: '#fffaf0', glowColor: '#ffd977', bgColor: 'rgba(14, 24, 18, 0.7)', borderColor: 'rgba(255, 217, 119, 0.62)', opacity: 0 }
+    { width: 1.38, fontSize: 44, textColor: '#fffaf0', glowColor: '#ffd977', bgColor: 'rgba(14, 24, 18, 0.72)', borderColor: 'rgba(255, 217, 119, 0.62)', opacity: 0 }
   );
   ayahPanel.mesh.position.set(0, 1.96, -1.62); ayahPanel.mesh.renderOrder = 32;
   sceneRoot.add(ayahPanel.mesh); registerDispose(() => ayahPanel.dispose());
 
   const closingPanel = createArabicTextPanel(
     `باب التوبة مفتوح... وأول خطوة أن تطلب المساعدة\n${HELP_CENTER_NAME}\n${HELP_CENTER_PHONE}`,
-    { width: 1.24, fontSize: 38, textColor: '#f2fff9', glowColor: '#7cf0d8', bgColor: 'rgba(8, 26, 28, 0.74)', borderColor: 'rgba(124, 240, 216, 0.55)', opacity: 0 }
+    { width: 1.24, fontSize: 38, textColor: '#f2fff9', glowColor: '#7cf0d8', bgColor: 'rgba(8, 26, 28, 0.76)', borderColor: 'rgba(124, 240, 216, 0.55)', opacity: 0 }
   );
   closingPanel.mesh.position.set(0, 1.22, -1.58); closingPanel.mesh.renderOrder = 32;
   sceneRoot.add(closingPanel.mesh); registerDispose(() => closingPanel.dispose());
@@ -853,7 +951,7 @@ async function enterScene5() {
     fallbackPose: 'standing', fallbackColor: 0xf4ead6, fallbackEmissive: 0x3b301c,
   }).then(ch => {
     if (currentSceneId !== 5) { ch.dispose(); return; }
-    ch.object.position.set(0.95, 0, -2.55); ch.setOpacity(0);
+    ch.object.position.set(0.95, 0.02, -2.55); ch.setOpacity(0);
     friendPeace = ch; sceneRoot.add(ch.object); registerDispose(() => ch.dispose());
   });
 
@@ -864,19 +962,18 @@ async function enterScene5() {
     if (phase === 'grabbed') return;
     phase = 'grabbed'; grabbedTimer = 0;
     interactions.hideHint(); grabLabel.setOpacity(0);
-    hands.shatterChainToLight(); audio.playChime(0.45);
+    hands.shatterChainToLight();
+    shockwaves.fire(heroMushaf.position.clone(), 0xffe494);
+    audio.playChime(0.48);
     say('تفتّتت السلسلة نوراً… باب التوبة مفتوح.');
   };
   sceneTriggerFn = () => { if (phase === 'portal') sceneTime = 5.6; else if (phase === 'waiting') triggerGrab(); };
 
   sceneUpdateFn = (dt, nowSec, pointers, headPos) => {
     mosqueAtmo.update(dt, nowSec); friendPeace?.update(dt);
-
-    // ALWAYS ramp mosque.spz up to full visibility once t >= 2s, regardless of phase!
     if (sceneTime >= 1.8) {
       mosqueReveal = Math.min(1, mosqueReveal + dt * 0.42);
-      mosqueEnv?.setOpacity(mosqueReveal);
-      mosqueAtmo.setIntensity(mosqueReveal);
+      mosqueEnv?.setOpacity(mosqueReveal); mosqueAtmo.setIntensity(mosqueReveal);
     }
 
     if (phase === 'portal') {
@@ -948,7 +1045,7 @@ function enterCalmPause() {
 }
 
 // ---------------------------------------------------------------------------
-// Snappy Zero-Cut Transition Router
+// Cinematic Transition Router
 // ---------------------------------------------------------------------------
 async function mountSceneDirect(id) {
   try {
@@ -961,7 +1058,7 @@ async function mountSceneDirect(id) {
   } catch (err) { window.__showErr?.(`[Scene ${id}] ` + (err?.stack || err?.message || err)); }
 }
 
-function transitionToScene(id, mode = 'dissolve', colorA = 0x05080d, colorB = 0xffe299, dOut = 0.78, dIn = 0.68) {
+function transitionToScene(id, mode = 'dissolve', colorA = 0x05080d, colorB = 0xffe299, dOut = 0.85, dIn = 0.72) {
   if (trans.active) return;
   trans.active = true; trans.phase = 'out'; trans.targetId = id; trans.mode = mode;
   trans.colorA = colorA; trans.colorB = colorB; trans.progress = 0; trans.durationOut = dOut; trans.durationIn = dIn;
@@ -1011,7 +1108,6 @@ navigator.xr?.isSessionSupported?.('immersive-vr').then(ok => {
 
 async function beginExperience(useXR) {
   audio.unlock();
-  // Continuous soundtrack across the ENTIRE experience (never cut by fadeOutAll!)
   audio.playMusicLoop('./audio/motivation.mp3', MOTIVATION_VOLUME);
   overlay.classList.add('hidden'); hudEl.classList.toggle('hidden', useXR); started = true;
   if (useXR && navigator.xr) {
@@ -1038,7 +1134,7 @@ canvas.addEventListener('pointerup', e => hands.setDesktopPointer((e.clientX / i
 
 hudEl.querySelectorAll('[data-jump]').forEach(btn => btn.addEventListener('click', () => {
   const id = Number(btn.dataset.jump);
-  transitionToScene(id, id === 3 ? 'melt' : id === 2 || id === 5 ? 'lightwave' : 'dissolve', 0x080c12, 0xffe299, 0.72, 0.65);
+  transitionToScene(id, id === 3 ? 'melt' : id === 2 || id === 5 ? 'lightwave' : 'dissolve', 0x080c12, 0xffe299, 0.78, 0.68);
 }));
 document.querySelector('#hudFlipBtn').addEventListener('click', flipCurrentSpz);
 document.querySelector('#hudPauseBtn').addEventListener('click', () => {
@@ -1051,7 +1147,7 @@ addEventListener('keydown', e => {
   if (!started) return;
   if (e.key >= '1' && e.key <= '5') {
     const id = Number(e.key);
-    transitionToScene(id, id === 3 ? 'melt' : id === 2 || id === 5 ? 'lightwave' : 'dissolve', 0x080c12, 0xffe299, 0.72, 0.65);
+    transitionToScene(id, id === 3 ? 'melt' : id === 2 || id === 5 ? 'lightwave' : 'dissolve', 0x080c12, 0xffe299, 0.78, 0.68);
   } else if (e.key === 'f' || e.key === 'F') flipCurrentSpz();
   else if (e.key === 'p' || e.key === 'P' || e.key === '0') {
     if (currentSceneId === 'calm') transitionToScene(previousSceneId || 1, 'dissolve', 0x162436, 0x82eedb, 0.65, 0.6);
@@ -1078,6 +1174,7 @@ renderer.setAnimationLoop(nowMs => {
   activeCam.getWorldPosition(headPos); activeCam.getWorldQuaternion(headQuat);
 
   const handState = hands.update(dt, nowSec, headPos, headQuat);
+  shockwaves.update(dt);
   if (started) {
     sceneTime += dt;
     if (handState.pauseTriggered && currentSceneId !== 'calm' && !trans.active) {
@@ -1100,3 +1197,4 @@ addEventListener('resize', () => {
 </script>
 </body>
 </html>
+<!-- END OF index.html -->
