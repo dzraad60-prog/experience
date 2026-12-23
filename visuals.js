@@ -5,28 +5,89 @@ function makeSoftDotTexture(size = 64) {
   const ctx = c.getContext('2d'), h = size * 0.5;
   const g = ctx.createRadialGradient(h, h, 0, h, h, h);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.26, 'rgba(255,255,255,0.85)');
-  g.addColorStop(0.62, 'rgba(255,255,255,0.18)');
+  g.addColorStop(0.24, 'rgba(255,255,255,0.82)');
+  g.addColorStop(0.6, 'rgba(255,255,255,0.16)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
+/**
+ * True buttery-soft Fresnel-faded volumetric light shaft shader.
+ * Mathematically ZERO sharp cone edges from any viewing angle!
+ */
+export function createSoftVolumetricShaft({ topRadius = 0.22, bottomRadius = 1.65, height = 7.5, color = 0xffe4a6, opacity = 0.24 } = {}) {
+  const geo = new THREE.CylinderGeometry(topRadius, bottomRadius, height, 28, 1, true);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uOpacity: { value: opacity },
+      uTime: { value: 0 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform float uTime;
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        // Ultra-soft edge fade eliminates ANY hard cylinder/cone silhouette!
+        float ndotv = abs(dot(normalize(vNormal), normalize(vView)));
+        float radial = pow(ndotv, 4.2);
+        // Smooth top origin & bottom dissolve fade
+        float vFade = smoothstep(0.0, 0.32, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+        // Subtle drifting dusty striations inside the shaft
+        float streaks = 0.72 + 0.28 * sin(vUv.x * 18.85 + uTime * 0.35) * cos(vUv.y * 6.0 - uTime * 0.6);
+        float dust = 0.84 + 0.16 * sin(vUv.y * 28.0 - uTime * 1.45 + vUv.x * 9.0);
+        float a = radial * vFade * streaks * dust * uOpacity;
+        if (a < 0.002) discard;
+        gl_FragColor = vec4(uColor, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.FrontSide,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.renderOrder = 20;
+  return {
+    mesh,
+    setOpacity(v) { mat.uniforms.uOpacity.value = Math.max(0, v); mesh.visible = v > 0.002; },
+    setColor(hex) { mat.uniforms.uColor.value.set(hex); },
+    update(t) { mat.uniforms.uTime.value = t; },
+    dispose() { geo.dispose(); mat.dispose(); },
+  };
+}
+
 // ---------------------------------------------------------------------------
-// SCENE 1: Handcrafted Cinematic Storm (FBM thunderclouds, sodium lamp, embers, skyline)
+// SCENE 1: Handcrafted Cinematic Storm Alley (power cables, wet barrel, sodium lamp, thunder dome)
 // ---------------------------------------------------------------------------
 export class StormEnvironment {
   constructor() {
     this.group = new THREE.Group();
     this.group.renderOrder = -12;
+    this._geos = []; this._mats = []; this._shafts = [];
 
-    this.skyGeo = new THREE.SphereGeometry(42, 32, 20);
+    // Turbulent FBM thundercloud dome lit internally by sheet lightning
+    const skyGeo = new THREE.SphereGeometry(42, 32, 20);
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: {
-        uTime: { value: 0 },
-        uFlash: { value: 0 },
-        uRebirth: { value: 0 }, // Blends storm dome straight into warm golden sunrise!
+        uTime: { value: 0 }, uFlash: { value: 0 }, uRebirth: { value: 0 },
         uFlashDir: { value: new THREE.Vector3(-0.35, 0.45, -0.82) },
       },
       vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
@@ -44,18 +105,10 @@ export class StormEnvironment {
           float c1 = fbm(uv * 1.15 + vec2(uTime * 0.05, uTime * 0.025));
           float c2 = fbm(uv * 2.5 - vec2(uTime * 0.065, -uTime * 0.032));
           float cloud = smoothstep(0.28, 0.82, c1 * 0.72 + c2 * 0.38);
-
-          vec3 col = mix(vec3(0.08, 0.11, 0.15), mix(vec3(0.01, 0.018, 0.034), vec3(0.048, 0.078, 0.12), cloud), smoothstep(0.0, 0.38, h));
-          float moon = pow(max(dot(d, normalize(vec3(-0.32, 0.34, -0.88))), 0.0), 12.0);
-          col += vec3(0.32, 0.46, 0.68) * moon * (1.0 - cloud * 0.55);
-
-          float fSpot = pow(max(dot(d, normalize(uFlashDir)), 0.0), 3.0);
-          col += vec3(0.78, 0.9, 1.0) * uFlash * (0.3 + fSpot * 1.6) * (0.5 + cloud * 0.8);
-
-          float cityGlow = pow(max(dot(d, normalize(vec3(0.45, 0.06, -0.89))), 0.0), 6.0) * (1.0 - smoothstep(0.0, 0.28, h));
-          col += vec3(0.28, 0.15, 0.06) * cityGlow * 0.72;
-
-          // Dramatic golden sunrise burning through the storm clouds during Scene 1 -> 2 transition!
+          vec3 col = mix(vec3(0.075, 0.105, 0.145), mix(vec3(0.008, 0.015, 0.03), vec3(0.048, 0.078, 0.125), cloud), smoothstep(0.0, 0.38, h));
+          col += vec3(0.32, 0.46, 0.68) * pow(max(dot(d, normalize(vec3(-0.32, 0.34, -0.88))), 0.0), 12.0) * (1.0 - cloud * 0.55);
+          col += vec3(0.78, 0.9, 1.0) * uFlash * (0.3 + pow(max(dot(d, normalize(uFlashDir)), 0.0), 3.0) * 1.65) * (0.5 + cloud * 0.8);
+          col += vec3(0.28, 0.14, 0.06) * pow(max(dot(d, normalize(vec3(0.45, 0.06, -0.89))), 0.0), 6.0) * (1.0 - smoothstep(0.0, 0.28, h)) * 0.72;
           vec3 goldSky = mix(vec3(1.0, 0.78, 0.42), vec3(0.35, 0.64, 0.92), smoothstep(0.0, 0.68, h));
           col = mix(col, goldSky + vec3(1.0, 0.92, 0.7) * (1.0 - cloud) * 0.35, clamp(uRebirth, 0.0, 1.0));
           gl_FragColor = vec4(col, 1.0);
@@ -63,64 +116,91 @@ export class StormEnvironment {
       `,
       side: THREE.BackSide, depthWrite: false,
     });
-    this.sky = new THREE.Mesh(this.skyGeo, this.skyMat); this.sky.renderOrder = -15;
-    this.group.add(this.sky);
+    const sky = new THREE.Mesh(skyGeo, this.skyMat); sky.renderOrder = -15; this.group.add(sky);
+    this._geos.push(skyGeo); this._mats.push(this.skyMat);
 
-    // Grounded weathered sodium streetlamp with volumetric beam + halo
+    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, metalness: 0.86, roughness: 0.42 });
+    const rustMat = new THREE.MeshStandardMaterial({ color: 0x2b201c, metalness: 0.62, roughness: 0.72 });
+    this._mats.push(ironMat, rustMat);
+
+    // Grounded weathered streetlamp with SOFT volumetric Fresnel beam
     const lampGroup = new THREE.Group(); lampGroup.position.set(2.35, 0, -3.45);
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.86, roughness: 0.42 });
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.32, 10), poleMat); base.position.y = 0.16;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 4.35, 10), poleMat); shaft.position.y = 2.18;
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 1.25, 8), poleMat); arm.rotation.z = Math.PI / 2 - 0.12; arm.position.set(-0.58, 4.3, 0);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.2), poleMat); hood.position.set(-1.12, 4.38, 0);
-    this.bulbMat = new THREE.MeshBasicMaterial({ color: 0xffc878 });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), this.bulbMat); bulb.position.set(-1.12, 4.29, 0);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.32, 10), ironMat); base.position.y = 0.16;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 4.35, 10), ironMat); shaft.position.y = 2.18;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 1.25, 8), ironMat); arm.rotation.z = Math.PI / 2 - 0.12; arm.position.set(-0.58, 4.3, 0);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.2), ironMat); hood.position.set(-1.12, 4.38, 0);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffc878 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), bulbMat); bulb.position.set(-1.12, 4.29, 0);
 
     this.haloTex = makeSoftDotTexture(128);
-    this.haloMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0xffae52, transparent: true, opacity: 0.88, depthWrite: false, blending: THREE.AdditiveBlending });
-    const halo = new THREE.Sprite(this.haloMat); halo.scale.set(2.9, 2.9, 1); halo.position.set(-1.12, 4.26, 0);
+    this.haloMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0xffae52, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+    const halo = new THREE.Sprite(this.haloMat); halo.scale.set(2.8, 2.8, 1); halo.position.set(-1.12, 4.26, 0);
 
-    const coneGeo = new THREE.ConeGeometry(2.45, 4.5, 24, 1, true);
-    this.coneMat = new THREE.ShaderMaterial({
-      uniforms: { uOpacity: { value: 0.18 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(0xffb562) } },
-      vertexShader: `varying vec2 vUv; varying vec3 vNormal; varying vec3 vView; void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform float uOpacity; uniform float uTime; uniform vec3 uColor; varying vec2 vUv; varying vec3 vNormal; varying vec3 vView; void main() { float e = pow(abs(dot(vNormal, vView)), 1.6); float v = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.1, 1.0 - vUv.y); gl_FragColor = vec4(uColor, e * v * uOpacity * (0.85 + 0.15 * sin(vUv.y * 18.0 - uTime * 3.2))); }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    });
-    const cone = new THREE.Mesh(coneGeo, this.coneMat); cone.position.set(-1.12, 2.08, 0);
-    this.lampLight = new THREE.PointLight(0xffb058, 8.2, 12, 1.45); this.lampLight.position.set(-1.12, 4.15, 0);
-    lampGroup.add(base, shaft, arm, hood, bulb, halo, cone, this.lampLight);
+    const lampShaft = createSoftVolumetricShaft({ topRadius: 0.16, bottomRadius: 2.35, height: 4.5, color: 0xffb35c, opacity: 0.24 });
+    lampShaft.mesh.position.set(-1.12, 2.08, 0);
+    this._shafts.push(lampShaft);
+
+    this.lampLight = new THREE.PointLight(0xffb058, 8.8, 12, 1.45); this.lampLight.position.set(-1.12, 4.15, 0);
+    lampGroup.add(base, shaft, arm, hood, bulb, halo, lampShaft.mesh, this.lampLight);
     this.group.add(lampGroup);
+    this._geos.push(base.geometry, shaft.geometry, arm.geometry, hood.geometry, bulb.geometry);
+    this._mats.push(bulbMat, this.haloMat);
 
-    // Distant dark architectural silhouettes + faint glowing distant hazard beacon
+    // Opposite wooden utility pole + sagging rain-lashed overhead power cables (instant atmosphere!)
+    const uPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 4.7, 8), rustMat); uPole.position.set(-3.4, 2.35, -3.7);
+    const cross = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.09, 0.09), rustMat); cross.position.set(-3.4, 4.35, -3.7);
+    this.group.add(uPole, cross); this._geos.push(uPole.geometry, cross.geometry);
+    this.cables = [];
+    for (let i = 0; i < 3; i++) {
+      const yOff = 4.28 - i * 0.18, zOff = -3.45 - i * 0.22;
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-3.4 + (i - 1) * 0.25, yOff, -3.7),
+        new THREE.Vector3(-0.5, yOff - 0.65 - i * 0.12, zOff + 0.1),
+        new THREE.Vector3(2.35, yOff - 0.1, -3.45)
+      );
+      const cGeo = new THREE.TubeGeometry(curve, 18, 0.0085, 4, false);
+      const cMesh = new THREE.Mesh(cGeo, ironMat);
+      this.group.add(cMesh); this._geos.push(cGeo);
+      this.cables.push({ mesh: cMesh, phase: i * 1.1 });
+    }
+
+    // Grounded environmental storytelling props: rusted street curb, knocked trash barrel, bench silhouette
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(18, 0.14, 0.34), ironMat); curb.position.set(0, 0.05, -4.35);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.72, 12), rustMat);
+    barrel.position.set(2.55, 0.24, -2.6); barrel.rotation.z = Math.PI / 2 - 0.04; barrel.rotation.y = 0.55;
+    const bench = new THREE.Group(); bench.position.set(-2.65, 0, -2.95); bench.rotation.y = 0.36;
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.42), rustMat); seat.position.y = 0.44;
+    const back = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.38, 0.05), rustMat); back.position.set(0, 0.68, -0.19); back.rotation.x = -0.15;
+    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.44, 0.42), ironMat); legL.position.set(-0.56, 0.22, 0);
+    const legR = legL.clone(); legR.position.x = 0.56;
+    bench.add(seat, back, legL, legR);
+    this.group.add(curb, barrel, bench);
+    this._geos.push(curb.geometry, barrel.geometry, seat.geometry, back.geometry, legL.geometry);
+
+    // Distant silhouette skyline + blinking crimson tower beacon
     const silMat = new THREE.MeshBasicMaterial({ color: 0x05090f });
-    this.silGeo = new THREE.BoxGeometry(1, 1, 1);
+    const silGeo = new THREE.BoxGeometry(1, 1, 1);
+    this._geos.push(silGeo); this._mats.push(silMat);
     for (const b of [
       { x: -11, w: 4.5, h: 9.8, z: -16 }, { x: -6.2, w: 3.6, h: 7.2, z: -18 },
-      { x: 6.5, w: 4.2, h: 8.6, z: -17 }, { x: 11.4, w: 5.0, h: 11.5, z: -15 },
-      { x: 0.4, w: 6.5, h: 3.6, z: -20 },
-    ]) {
-      const m = new THREE.Mesh(this.silGeo, silMat); m.position.set(b.x, b.h * 0.5, b.z); m.scale.set(b.w, b.h, 2.0); this.group.add(m);
-    }
-    this.beaconMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0xff3b3b, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending });
-    const beacon = new THREE.Sprite(this.beaconMat); beacon.scale.set(1.2, 1.2, 1); beacon.position.set(-6.2, 7.35, -17.5);
-    this.group.add(beacon);
+      { x: 6.5, w: 4.2, h: 8.6, z: -17 }, { x: 11.4, w: 5.0, h: 11.5, z: -15 }, { x: 0.4, w: 6.5, h: 3.6, z: -20 },
+    ]) { const m = new THREE.Mesh(silGeo, silMat); m.position.set(b.x, b.h * 0.5, b.z); m.scale.set(b.w, b.h, 2.0); this.group.add(m); }
 
-    // Dramatic wind-whipped amber ember sparks sweeping diagonally across the wet street
-    this.emberCount = 90;
-    this.emberPos = new Float32Array(this.emberCount * 3);
+    this.beaconMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0xff3b3b, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+    const beacon = new THREE.Sprite(this.beaconMat); beacon.scale.set(1.2, 1.2, 1); beacon.position.set(-6.2, 7.35, -17.5);
+    this.group.add(beacon); this._mats.push(this.beaconMat);
+
+    // Wind-swept amber embers racing across the lamp cone
+    this.emberCount = 95; this.emberPos = new Float32Array(this.emberCount * 3);
     for (let i = 0; i < this.emberCount; i++) {
       this.emberPos[i * 3] = (Math.random() - 0.5) * 14;
       this.emberPos[i * 3 + 1] = 0.25 + Math.random() * 4.2;
       this.emberPos[i * 3 + 2] = -0.8 - Math.random() * 8.5;
     }
     this.emberGeo = new THREE.BufferGeometry(); this.emberGeo.setAttribute('position', new THREE.BufferAttribute(this.emberPos, 3));
-    this.emberMat = new THREE.PointsMaterial({ map: this.haloTex, color: 0xffa852, size: 0.065, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.embers = new THREE.Points(this.emberGeo, this.emberMat); this.embers.renderOrder = 23;
-    this.group.add(this.embers);
-
-    this._geos = [this.skyGeo, base.geometry, shaft.geometry, arm.geometry, hood.geometry, bulb.geometry, coneGeo, this.silGeo, this.emberGeo];
-    this._mats = [this.skyMat, poleMat, this.bulbMat, this.haloMat, this.coneMat, silMat, this.beaconMat, this.emberMat];
+    this.emberMat = new THREE.PointsMaterial({ map: this.haloTex, color: 0xffa852, size: 0.068, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
+    const embers = new THREE.Points(this.emberGeo, this.emberMat); embers.renderOrder = 23;
+    this.group.add(embers); this._geos.push(this.emberGeo); this._mats.push(this.emberMat);
   }
 
   setFlash(amount, dir = null) {
@@ -131,37 +211,36 @@ export class StormEnvironment {
     const v = THREE.MathUtils.clamp(amount, 0, 1);
     this.skyMat.uniforms.uRebirth.value = v;
     this.emberMat.color.set(0xffb45a).lerp(new THREE.Color(0xfff1a8), v);
-    this.emberMat.size = 0.065 + v * 0.06;
+    this.emberMat.size = 0.068 + v * 0.065;
   }
   setIntensity(a) {
     const v = THREE.MathUtils.clamp(a, 0, 1);
-    this.coneMat.uniforms.uOpacity.value = 0.18 * v;
+    this._shafts.forEach(s => s.setOpacity(0.24 * v));
     this.haloMat.opacity = 0.85 * v;
-    this.lampLight.intensity = 8.2 * v;
+    this.lampLight.intensity = 8.8 * v;
   }
   update(time, dt = 0.016, frozen = false) {
     this.skyMat.uniforms.uTime.value = time;
-    this.coneMat.uniforms.uTime.value = time;
+    this._shafts.forEach(s => s.update(time));
     const flicker = 0.9 + 0.1 * Math.sin(time * 27.0) * Math.sin(time * 8.3);
-    this.lampLight.intensity = 8.2 * flicker;
-    this.haloMat.opacity = 0.82 * flicker;
-    this.beaconMat.opacity = Math.sin(time * 2.4) > 0.25 ? 0.85 : 0.12;
+    this.lampLight.intensity = 8.8 * flicker; this.haloMat.opacity = 0.82 * flicker;
+    this.beaconMat.opacity = Math.sin(time * 2.4) > 0.25 ? 0.85 : 0.1;
     if (!frozen) {
+      // Gentle storm sway on overhead power cables
+      for (const cb of this.cables) cb.mesh.position.y = Math.sin(time * 3.1 + cb.phase) * 0.025;
       for (let i = 0; i < this.emberCount; i++) {
         this.emberPos[i * 3] += (4.2 + Math.sin(time * 3 + i) * 1.4) * dt;
         this.emberPos[i * 3 + 1] += (Math.sin(time * 4 + i * 0.7) * 0.9 + 0.35) * dt;
-        if (this.emberPos[i * 3] > 7.5) {
-          this.emberPos[i * 3] = -7.5; this.emberPos[i * 3 + 1] = 0.3 + Math.random() * 4.0;
-        }
+        if (this.emberPos[i * 3] > 7.5) { this.emberPos[i * 3] = -7.5; this.emberPos[i * 3 + 1] = 0.3 + Math.random() * 4.0; }
       }
       this.emberGeo.attributes.position.needsUpdate = true;
     }
   }
-  dispose() { this._geos.forEach(g => g.dispose()); this._mats.forEach(m => m.dispose()); this.haloTex.dispose(); }
+  dispose() { this._shafts.forEach(s => s.dispose()); this._geos.forEach(g => g.dispose()); this._mats.forEach(m => m.dispose()); this.haloTex.dispose(); }
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 1: Wet Asphalt Floor (y = -0.02, depthWrite: false) + Rain + Mist BEHIND hero
+// SCENE 1: Wet Asphalt Puddles + Animated Ripples + Rain + Behind-Hero Mist
 // ---------------------------------------------------------------------------
 export class RainSystem {
   constructor({ count = 1150, radius = 11.5, height = 9.5 } = {}) {
@@ -183,17 +262,15 @@ export class RainSystem {
         float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
         float noise(vec2 p) {
           vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+          return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
         }
         float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.07; a *= 0.5; } return v; }
         vec2 rippleNormal(vec2 uv, float scale, float speed, float timeOffset) {
           vec2 p = uv * scale, id = floor(p), gv = fract(p) - 0.5;
-          float rnd = hash21(id + timeOffset);
-          vec2 center = (vec2(rnd, fract(rnd * 37.3)) - 0.5) * 0.55;
+          float rnd = hash21(id + timeOffset); vec2 center = (vec2(rnd, fract(rnd * 37.3)) - 0.5) * 0.55;
           float t = fract(uTime * speed + rnd * 6.283), d = length(gv - center);
           float ring = sin((d - t * 0.44) * 60.0) * exp(-abs(d - t * 0.44) * 26.0);
-          float fade = smoothstep(0.0, 0.08, t) * smoothstep(0.95, 0.25, t);
-          return normalize(gv - center + 0.0001) * ring * fade * 0.58;
+          return normalize(gv - center + 0.0001) * ring * smoothstep(0.0, 0.08, t) * smoothstep(0.95, 0.25, t) * 0.58;
         }
         void main() {
           vec2 wp = vWorldPos.xz; float dist = length(cameraPosition - vWorldPos);
@@ -211,18 +288,15 @@ export class RainSystem {
           float sLamp = pow(max(dot(R, normalize(vec3(1.23 - wp.x, 4.1, -3.45 - wp.y))), 0.0), mix(24.0, 180.0, puddle));
           float sMoon = pow(max(dot(R, normalize(vec3(-0.32, 0.36, -0.88))), 0.0), mix(22.0, 220.0, puddle)) * (0.55 + uFlash * 3.8);
           vec3 col = asphalt + refl * fresnel * mix(0.32, 0.96, puddle)
-                   + vec3(1.0, 0.68, 0.34) * (lampPool * 0.2 + sLamp * (0.45 + puddle * 0.85))
+                   + vec3(1.0, 0.68, 0.34) * (lampPool * 0.22 + sLamp * (0.45 + puddle * 0.85))
                    + vec3(0.72, 0.86, 1.0) * sMoon * (0.35 + puddle * 0.65);
           col = mix(col, uFogColor, smoothstep(8.5, 24.0, dist) * 0.92);
           gl_FragColor = vec4(col, uOpacity * (1.0 - smoothstep(15.0, 25.0, length(wp))));
         }
-      `.replace('hash(i + vec2(1.0, 1.0))', 'hash21(i + vec2(1.0, 1.0))'),
+      `,
       transparent: true, depthWrite: false,
     });
-    // Placed slightly below y = 0 with depthWrite: false so .vsplat feet/legs are NEVER cut off!
-    this.floor = new THREE.Mesh(this.floorGeo, this.floorMat);
-    this.floor.position.y = -0.02;
-    this.floor.renderOrder = -4;
+    this.floor = new THREE.Mesh(this.floorGeo, this.floorMat); this.floor.position.y = -0.02; this.floor.renderOrder = -4;
 
     const sc = document.createElement('canvas'); sc.width = 16; sc.height = 128;
     const sctx = sc.getContext('2d'), sg = sctx.createLinearGradient(0, 0, 0, 128);
@@ -234,7 +308,6 @@ export class RainSystem {
     this.dropGeo = new THREE.PlaneGeometry(0.011, 0.78);
     this.dropMat = new THREE.MeshBasicMaterial({ map: this.streakTex, color: 0xdceeff, transparent: true, opacity: 0.54, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     this.drops = new THREE.InstancedMesh(this.dropGeo, this.dropMat, count); this.drops.frustumCulled = false; this.drops.renderOrder = 24;
-
     this.dropPos = new Float32Array(count * 3); this.dropSpeed = new Float32Array(count); this.dropScale = new Float32Array(count);
     for (let i = 0; i < count; i++) {
       const r = Math.pow(Math.random(), 0.76) * radius, a = Math.random() * Math.PI * 2;
@@ -242,24 +315,19 @@ export class RainSystem {
       this.dropSpeed[i] = 12.2 + Math.random() * 7.8; this.dropScale[i] = 0.65 + Math.random() * 1.25;
     }
 
-    // Ground mist strictly pushed BEHIND the hero (renderOrder = 8 < vsplat 15!)
-    this.mistCount = 110; this.mistPos = new Float32Array(this.mistCount * 3); this.mistVel = new Float32Array(this.mistCount * 3);
+    this.mistCount = 100; this.mistPos = new Float32Array(this.mistCount * 3); this.mistVel = new Float32Array(this.mistCount * 3);
     for (let i = 0; i < this.mistCount; i++) this._resetMist(i);
     this.mistGeo = new THREE.BufferGeometry(); this.mistGeo.setAttribute('position', new THREE.BufferAttribute(this.mistPos, 3));
     this.mistTex = makeSoftDotTexture(64);
-    this.mistMat = new THREE.PointsMaterial({ map: this.mistTex, color: 0x9cb8d4, size: 0.44, transparent: true, opacity: 0.085, depthWrite: false });
-    this.mist = new THREE.Points(this.mistGeo, this.mistMat);
-    this.mist.frustumCulled = false;
-    this.mist.renderOrder = 8;
+    this.mistMat = new THREE.PointsMaterial({ map: this.mistTex, color: 0x9cb8d4, size: 0.44, transparent: true, opacity: 0.08, depthWrite: false });
+    this.mist = new THREE.Points(this.mistGeo, this.mistMat); this.mist.frustumCulled = false; this.mist.renderOrder = 8;
 
     this.group.add(this.floor, this.drops, this.mist);
     this._dummy = new THREE.Object3D(); this._up = new THREE.Vector3(0, 1, 0);
     this._velDir = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._qFace = new THREE.Quaternion();
   }
   _resetMist(i) {
-    this.mistPos[i * 3] = (Math.random() - 0.5) * 14;
-    this.mistPos[i * 3 + 1] = 0.05 + Math.random() * 0.3;
-    this.mistPos[i * 3 + 2] = -3.4 - Math.random() * 10; // strictly behind hero!
+    this.mistPos[i * 3] = (Math.random() - 0.5) * 14; this.mistPos[i * 3 + 1] = 0.05 + Math.random() * 0.28; this.mistPos[i * 3 + 2] = -3.8 - Math.random() * 10;
     this.mistVel[i * 3] = 2.0 + Math.random() * 2.5; this.mistVel[i * 3 + 1] = 0.05 + Math.random() * 0.18; this.mistVel[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
   }
   setGoldenFreeze(amount) {
@@ -271,13 +339,12 @@ export class RainSystem {
   setIntensity(a) {
     this.intensity = THREE.MathUtils.clamp(a, 0, 1);
     this.floorMat.uniforms.uOpacity.value = 0.98 * this.intensity;
-    this.dropMat.opacity = 0.54 * this.intensity; this.mistMat.opacity = 0.085 * this.intensity;
+    this.dropMat.opacity = 0.54 * this.intensity; this.mistMat.opacity = 0.08 * this.intensity;
     this.group.visible = this.intensity > 0.01;
   }
   update(dt, time, headPos = null) {
     if (!this.group.visible) return;
-    const safeDt = Math.min(dt, 0.04);
-    if (!this.frozen) this.floorMat.uniforms.uTime.value = time;
+    const safeDt = Math.min(dt, 0.04); if (!this.frozen) this.floorMat.uniforms.uTime.value = time;
     const gust = 0.8 + 0.54 * Math.sin(time * 0.95) + 0.3 * Math.sin(time * 2.4);
     const wx = this.wind.x * gust, wz = this.wind.z * gust;
     this._velDir.set(-wx, 13.5, -wz).normalize(); this._q.setFromUnitVectors(this._up, this._velDir);
@@ -320,7 +387,7 @@ export class LightningSystem {
     this.cloudGlowMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0x99ccff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     this.cloudGlow = new THREE.Sprite(this.cloudGlowMat); this.cloudGlow.scale.set(28, 16, 1); this.cloudGlow.position.set(0, 12, -23);
     this.group.add(this.boltGroup, this.cloudGlow);
-    this.active = false; this.flashStrength = 0; this.cooldown = 1.4; this.thunderTimer = -1; this.minInterval = 3.8;
+    this.active = false; this.flashStrength = 0; this.cooldown = 1.6; this.thunderTimer = -1; this.minInterval = 3.8;
     this._dir = new THREE.Vector3(-0.35, 0.45, -0.82); this._rebuildBolt();
   }
   _rebuildBolt() {
@@ -360,89 +427,61 @@ export class LightningSystem {
   dispose() { this.boltGroup.children.forEach(c => c.geometry?.dispose?.()); this.boltMat.dispose(); this.cloudGlowMat.dispose(); this.haloTex.dispose(); }
 }
 
-// ---------------------------------------------------------------------------
-// 3D Expanding Energy Shockwave Rings (for jaw-dropping physical transitions!)
-// ---------------------------------------------------------------------------
 export class ShockwaveRings {
   constructor() {
     this.group = new THREE.Group(); this.group.renderOrder = 26;
-    this.rings = [];
-    const geo = new THREE.TorusGeometry(1, 0.032, 8, 48);
+    this.rings = []; const geo = new THREE.TorusGeometry(1, 0.032, 8, 48);
     for (let i = 0; i < 3; i++) {
       const mat = new THREE.MeshBasicMaterial({ color: 0xffdf8e, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-      const mesh = new THREE.Mesh(geo, mat); mesh.visible = false;
-      this.group.add(mesh);
+      const mesh = new THREE.Mesh(geo, mat); mesh.visible = false; this.group.add(mesh);
       this.rings.push({ mesh, mat, active: false, age: 0, delay: i * 0.16, duration: 1.5, maxScale: 11 + i * 3 });
     }
     this.geo = geo;
   }
   fire(origin, color = 0xffe296) {
     for (let i = 0; i < this.rings.length; i++) {
-      const r = this.rings[i];
-      r.mesh.position.copy(origin); r.mesh.rotation.set(i === 1 ? Math.PI / 2 : 0.25 * i, i * 0.6, 0);
+      const r = this.rings[i]; r.mesh.position.copy(origin); r.mesh.rotation.set(i === 1 ? Math.PI / 2 : 0.25 * i, i * 0.6, 0);
       r.mat.color.set(color); r.mesh.scale.setScalar(0.08); r.mesh.visible = false; r.active = true; r.age = -r.delay;
     }
   }
   update(dt) {
     for (const r of this.rings) {
-      if (!r.active) continue;
-      r.age += dt;
-      if (r.age < 0) continue;
-      const p = r.age / r.duration;
-      if (p >= 1) { r.active = false; r.mesh.visible = false; continue; }
-      r.mesh.visible = true;
-      r.mesh.scale.setScalar(0.1 + (1 - Math.pow(1 - p, 3)) * r.maxScale);
-      r.mat.opacity = Math.pow(1 - p, 1.4) * 0.92;
+      if (!r.active) continue; r.age += dt; if (r.age < 0) continue;
+      const p = r.age / r.duration; if (p >= 1) { r.active = false; r.mesh.visible = false; continue; }
+      r.mesh.visible = true; r.mesh.scale.setScalar(0.1 + (1 - Math.pow(1 - p, 3)) * r.maxScale); r.mat.opacity = Math.pow(1 - p, 1.4) * 0.92;
     }
   }
   dispose() { this.geo.dispose(); this.rings.forEach(r => r.mat.dispose()); }
 }
 
-// ---------------------------------------------------------------------------
-// High-Craft GLSL Transition (radial vortex plasma / golden anamorphic bloom / soft iris)
-// ---------------------------------------------------------------------------
 export class TransitionOverlay {
   constructor() {
     this.geo = new THREE.SphereGeometry(0.45, 32, 24);
     this.mat = new THREE.ShaderMaterial({
-      uniforms: {
-        uProgress: { value: 0 }, uMode: { value: 0 },
-        uColorA: { value: new THREE.Color(0x04060a) }, uColorB: { value: new THREE.Color(0xffe099) }, uTime: { value: 0 },
-      },
+      uniforms: { uProgress: { value: 0 }, uMode: { value: 0 }, uColorA: { value: new THREE.Color(0x04060a) }, uColorB: { value: new THREE.Color(0xffe099) }, uTime: { value: 0 } },
       vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
         uniform float uProgress; uniform float uMode; uniform vec3 uColorA; uniform vec3 uColorB; uniform float uTime; varying vec3 vDir;
         float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-        float noise(vec2 p) {
-          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-        }
+        float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
         float fbm(vec2 p) { float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.1; a *= 0.5; } return v; }
         void main() {
           float p = clamp(uProgress, 0.0, 1.0); if (p <= 0.002) discard;
           vec3 col = uColorA; float alpha = p;
           if (uMode > 1.5) {
-            // Turbulent swirling ember-ash vortex tunnel (replaces ugly flat paint wiper!)
-            float ang = atan(vDir.x, -vDir.z);
-            float rad = length(vDir.xy);
+            float ang = atan(vDir.x, -vDir.z), rad = length(vDir.xy);
             float swirl = fbm(vec2(ang * 2.4 + rad * 4.5 - uTime * 1.4, rad * 5.0 - uTime * 0.9));
-            float edge = p * 1.45 - 0.15 + swirl * 0.55;
-            float ring = exp(-pow((rad - (1.0 - edge)) * 6.5, 2.0));
+            float ring = exp(-pow((rad - (1.0 - (p * 1.45 - 0.15 + swirl * 0.55))) * 6.5, 2.0));
             col = mix(vec3(0.03, 0.035, 0.045), mix(vec3(0.92, 0.42, 0.14), vec3(1.0, 0.85, 0.48), swirl), ring * 0.95);
-            alpha = smoothstep(0.0, 1.0, p) * (0.4 + 0.6 * smoothstep(0.1, 0.9, p));
-            alpha = clamp(mix(alpha, 1.0, ring * p), 0.0, 1.0);
+            alpha = clamp(mix(smoothstep(0.0, 1.0, p) * (0.4 + 0.6 * smoothstep(0.1, 0.9, p)), 1.0, ring * p), 0.0, 1.0);
           } else if (uMode > 0.5) {
-            // Pure blazing golden solar bloom & soft horizontal anamorphic streak
-            float streak = exp(-pow(vDir.y * 5.5, 2.0)) * 0.72;
-            float pulse = sin(p * 3.14159);
+            float streak = exp(-pow(vDir.y * 5.5, 2.0)) * 0.72, pulse = sin(p * 3.14159);
             col = mix(vec3(1.0, 0.82, 0.42), vec3(1.0, 0.98, 0.92), clamp(pulse * 0.85 + streak * 0.6, 0.0, 1.0));
             alpha = clamp(pow(p, 0.85) + streak * pulse * 0.55, 0.0, 1.0);
           } else {
-            // Silky organic smoky dissolve
             float n = fbm(vDir.xy * 4.2 + vec2(uTime * 0.2, vDir.z * 2.0));
             float m = smoothstep(p * 1.35 + 0.18, p * 1.35 - 0.22, n * 0.78 + 0.12);
-            col = mix(uColorA, uColorB, (1.0 - m) * 0.2);
-            alpha = clamp(mix(smoothstep(0.0, 1.0, p), 1.0, m * p), 0.0, 1.0);
+            col = mix(uColorA, uColorB, (1.0 - m) * 0.2); alpha = clamp(mix(smoothstep(0.0, 1.0, p), 1.0, m * p), 0.0, 1.0);
           }
           gl_FragColor = vec4(col, alpha);
         }
@@ -462,163 +501,241 @@ export class TransitionOverlay {
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 2: Golden Spring Sunbeams + Backlit Pollen Atmosphere
+// SCENE 2: Living Sunlit Meadow Grass + Soft Volumetric Sun-Shafts + Dandelion Fluff
 // ---------------------------------------------------------------------------
 export class SpringAtmosphere {
   constructor() {
-    this.group = new THREE.Group(); this.group.renderOrder = 19;
-    this.beamGeo = new THREE.ConeGeometry(2.1, 11.0, 24, 1, true);
-    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xffe6a6, transparent: true, opacity: 0.085, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.group = new THREE.Group();
+    this.shafts = [];
     for (let i = 0; i < 4; i++) {
-      const b = new THREE.Mesh(this.beamGeo, this.beamMat);
-      b.position.set(-4.2 + i * 2.8, 4.4, -3.5 - (i % 2) * 1.5);
-      b.rotation.z = -0.34; b.rotation.x = 0.16;
-      this.group.add(b);
+      const s = createSoftVolumetricShaft({ topRadius: 0.45, bottomRadius: 2.35, height: 10.5, color: 0xffe9aa, opacity: 0.16 });
+      s.mesh.position.set(-4.2 + i * 2.8, 4.4, -3.5 - (i % 2) * 1.5);
+      s.mesh.rotation.z = -0.34; s.mesh.rotation.x = 0.16;
+      this.group.add(s.mesh); this.shafts.push(s);
     }
-    this.count = 240; this.pos = new Float32Array(this.count * 3);
+
+    // 360 swaying sunlit meadow grass blades growing softly around the viewer
+    this.grassCount = 360;
+    const gGeo = new THREE.ConeGeometry(0.022, 0.58, 3, 1);
+    gGeo.translate(0, 0.29, 0);
+    this.grassMat = new THREE.MeshStandardMaterial({ color: 0x6ea655, roughness: 0.85, side: THREE.DoubleSide });
+    this.grass = new THREE.InstancedMesh(gGeo, this.grassMat, this.grassCount);
+    this.grass.renderOrder = 6;
+    this.grassData = [];
+    this._dummy = new THREE.Object3D();
+    for (let i = 0; i < this.grassCount; i++) {
+      const r = 0.85 + Math.pow(Math.random(), 0.72) * 5.8, a = Math.random() * Math.PI * 2;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r - 0.6;
+      const scale = 0.6 + Math.random() * 0.95;
+      this.grassData.push({ x, z, scale, phase: Math.random() * 6.28, yaw: Math.random() * Math.PI });
+    }
+    this.group.add(this.grass); this.grassGeo = gGeo;
+
+    // Backlit floating dandelion/pollen seeds reacting to hand proximity
+    this.count = 220; this.pos = new Float32Array(this.count * 3);
     for (let i = 0; i < this.count; i++) {
-      this.pos[i * 3] = (Math.random() - 0.5) * 11;
-      this.pos[i * 3 + 1] = 0.3 + Math.random() * 4.5;
-      this.pos[i * 3 + 2] = (Math.random() - 0.5) * 11;
+      this.pos[i * 3] = (Math.random() - 0.5) * 9.5;
+      this.pos[i * 3 + 1] = 0.35 + Math.random() * 4.2;
+      this.pos[i * 3 + 2] = (Math.random() - 0.5) * 9.5;
     }
     this.pGeo = new THREE.BufferGeometry(); this.pGeo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.dotTex = makeSoftDotTexture(48);
-    this.pMat = new THREE.PointsMaterial({ map: this.dotTex, color: 0xfff0b8, size: 0.055, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.group.add(new THREE.Points(this.pGeo, this.pMat));
+    this.pMat = new THREE.PointsMaterial({ map: this.dotTex, color: 0xfff4c8, size: 0.068, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.pollen = new THREE.Points(this.pGeo, this.pMat); this.pollen.renderOrder = 22;
+    this.group.add(this.pollen);
+    this._diff = new THREE.Vector3(); this._pt = new THREE.Vector3();
   }
   setDesaturate(amount) {
     const v = THREE.MathUtils.clamp(amount, 0, 1);
-    this.beamMat.opacity = 0.085 * (1 - v);
-    this.pMat.color.set(0xfff0b8).lerp(new THREE.Color(0x9aa0aa), v);
+    this.shafts.forEach(s => s.setOpacity(0.16 * (1 - v)));
+    this.pMat.color.set(0xfff4c8).lerp(new THREE.Color(0x9096a0), v);
+    this.grassMat.color.set(0x6ea655).lerp(new THREE.Color(0x4a4d46), v);
   }
-  update(dt, time) {
+  update(dt, time, handPositions = []) {
+    this.shafts.forEach(s => s.update(time));
+    for (let i = 0; i < this.grassCount; i++) {
+      const g = this.grassData[i];
+      this._dummy.position.set(g.x, -0.02, g.z);
+      this._dummy.rotation.set(Math.sin(time * 1.4 + g.phase) * 0.18, g.yaw, Math.cos(time * 1.1 + g.phase) * 0.16);
+      this._dummy.scale.set(1, g.scale, 1);
+      this._dummy.updateMatrix();
+      this.grass.setMatrixAt(i, this._dummy.matrix);
+    }
+    this.grass.instanceMatrix.needsUpdate = true;
+
     for (let i = 0; i < this.count; i++) {
-      this.pos[i * 3] += Math.cos(time * 0.45 + i * 0.7) * 0.14 * dt;
-      this.pos[i * 3 + 1] += (Math.sin(time * 0.7 + i) * 0.08 + 0.05) * dt;
-      if (this.pos[i * 3 + 1] > 4.9) this.pos[i * 3 + 1] = 0.35;
+      const i3 = i * 3;
+      this.pos[i3] += Math.cos(time * 0.45 + i * 0.7) * 0.18 * dt;
+      this.pos[i3 + 1] += (Math.sin(time * 0.7 + i) * 0.08 + 0.06) * dt;
+      for (const hp of handPositions) {
+        this._pt.set(this.pos[i3], this.pos[i3 + 1], this.pos[i3 + 2]);
+        this._diff.subVectors(this._pt, hp);
+        const dSq = this._diff.lengthSq();
+        if (dSq < 0.25 && dSq > 0.0001) {
+          this._diff.divideScalar(Math.sqrt(dSq));
+          this.pos[i3] += this._diff.x * dt * 1.6;
+          this.pos[i3 + 1] += (this._diff.y + 0.6) * dt * 1.4;
+          this.pos[i3 + 2] += this._diff.z * dt * 1.6;
+        }
+      }
+      if (this.pos[i3 + 1] > 4.7) this.pos[i3 + 1] = 0.3;
     }
     this.pGeo.attributes.position.needsUpdate = true;
   }
-  dispose() { this.beamGeo.dispose(); this.beamMat.dispose(); this.pGeo.dispose(); this.pMat.dispose(); this.dotTex.dispose(); }
+  dispose() { this.shafts.forEach(s => s.dispose()); this.grassGeo.dispose(); this.grassMat.dispose(); this.pGeo.dispose(); this.pMat.dispose(); this.dotTex.dispose(); }
 }
 
-export class ParticleBurst {
-  constructor({ count = 340, size = 0.055, color = 0xffe29c, additive = true } = {}) {
-    this.count = count; this.pos = new Float32Array(count * 3); this.vel = new Float32Array(count * 3);
-    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    this.tex = makeSoftDotTexture(64);
-    this.mat = new THREE.PointsMaterial({ color, size, map: this.tex, transparent: true, opacity: 0, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
-    this.points = new THREE.Points(this.geo, this.mat); this.points.visible = false; this.points.frustumCulled = false; this.points.renderOrder = 22;
-    this.active = false; this.age = 0; this.duration = 4.5; this.wind = new THREE.Vector3(); this.lift = 0.4; this.convergeTarget = null;
-  }
-  emit({ origin, spread = 0.28, color = null, wind = null, lift = 0.5, speed = 0.75, duration = 4.5, convergeTarget = null }) {
-    if (color !== null) this.mat.color.set(color); if (wind) this.wind.copy(wind); else this.wind.set(0, 0, 0);
-    this.lift = lift; this.duration = duration; this.convergeTarget = convergeTarget; this.age = 0;
-    this.active = true; this.points.visible = true; this.mat.opacity = 1;
-    for (let i = 0; i < this.count; i++) {
-      const i3 = i * 3;
-      this.pos[i3] = origin.x + (Math.random() - 0.5) * spread; this.pos[i3 + 1] = origin.y + (Math.random() - 0.5) * spread * 1.4; this.pos[i3 + 2] = origin.z + (Math.random() - 0.5) * spread;
-      this.vel[i3] = (Math.random() - 0.5) * speed; this.vel[i3 + 1] = Math.random() * 0.9 * speed + lift * 0.5; this.vel[i3 + 2] = (Math.random() - 0.5) * speed;
-    }
-    this.geo.attributes.position.needsUpdate = true;
-  }
-  update(dt) {
-    if (!this.active) return; this.age += dt; const t = this.age / this.duration;
-    if (t >= 1) { this.active = false; this.points.visible = false; this.mat.opacity = 0; return; }
-    for (let i = 0; i < this.count; i++) {
-      const i3 = i * 3;
-      if (this.convergeTarget && t > 0.28) {
-        this.pos[i3] = THREE.MathUtils.lerp(this.pos[i3], this.convergeTarget.x, dt * 1.8);
-        this.pos[i3 + 1] = THREE.MathUtils.lerp(this.pos[i3 + 1], this.convergeTarget.y, dt * 1.8);
-        this.pos[i3 + 2] = THREE.MathUtils.lerp(this.pos[i3 + 2], this.convergeTarget.z, dt * 1.8);
-      } else {
-        this.vel[i3] += this.wind.x * dt * 0.52; this.vel[i3 + 1] += this.lift * dt * 0.42; this.vel[i3 + 2] += this.wind.z * dt * 0.45;
-        this.pos[i3] += this.vel[i3] * dt; this.pos[i3 + 1] += this.vel[i3 + 1] * dt; this.pos[i3 + 2] += this.vel[i3 + 2] * dt;
-      }
-    }
-    this.geo.attributes.position.needsUpdate = true; this.mat.opacity = Math.pow(1 - t, 1.15);
-  }
-  dispose() { this.geo.dispose(); this.mat.dispose(); this.tex.dispose(); }
-}
+// ---------------------------------------------------------------------------
+// Realistic Curved 3D Butterflies (NO strokeRect! Organic Bezier alpha wings!)
+// ---------------------------------------------------------------------------
+function makeNaturalButterflyWing(species) {
+  const s = 256;
+  const c = document.createElement('canvas'); c.width = s; c.height = s;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, s, s);
 
-function makeRealisticWingTextures(species) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  const ctx = c.getContext('2d'), g = ctx.createRadialGradient(20, 128, 12, 110, 128, 220);
-  if (species === 'monarch') { g.addColorStop(0, '#ffae33'); g.addColorStop(0.7, '#d95e12'); g.addColorStop(1, '#120d0a'); }
-  else if (species === 'morpho') { g.addColorStop(0, '#32a8ff'); g.addColorStop(0.68, '#0c4ca6'); g.addColorStop(1, '#090b10'); }
-  else { g.addColorStop(0, '#f4e08a'); g.addColorStop(0.72, '#c99b32'); g.addColorStop(1, '#12100c'); }
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 256);
-  ctx.strokeStyle = 'rgba(12,10,8,0.92)'; ctx.lineWidth = 34; ctx.strokeRect(0, 0, 256, 256);
-  ctx.strokeStyle = 'rgba(15,11,9,0.85)'; ctx.lineWidth = 5;
-  for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.moveTo(0, 128); ctx.quadraticCurveTo(92, 24 + i * 28, 248, 8 + i * 33); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(255,250,238,0.9)';
-  for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.arc(236, 24 + i * 26, 4.2, 0, Math.PI * 2); ctx.fill(); }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; return tex;
+  // Draw organic rounded biological butterfly wing silhouette (fore + hind lobe)
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(14, 128);
+  // Sweeping upper forewing leading edge to rounded apex
+  ctx.bezierCurveTo(32, 34, 158, 12, 236, 56);
+  ctx.bezierCurveTo(256, 76, 232, 134, 178, 146);
+  // Delicate scalloped hindwing margin
+  ctx.bezierCurveTo(212, 176, 186, 232, 126, 240);
+  ctx.bezierCurveTo(68, 246, 22, 198, 14, 128);
+  ctx.closePath();
+  ctx.clip();
+
+  // Natural iridescent scale gradient
+  const g = ctx.createRadialGradient(28, 128, 12, 120, 128, 200);
+  if (species === 'monarch') {
+    g.addColorStop(0, '#ffd470'); g.addColorStop(0.55, '#f27c18'); g.addColorStop(0.84, '#6b2408'); g.addColorStop(1, '#120d0a');
+  } else if (species === 'morpho') {
+    g.addColorStop(0, '#a6ecff'); g.addColorStop(0.45, '#1b94ff'); g.addColorStop(0.78, '#0c3582'); g.addColorStop(1, '#090b10');
+  } else {
+    g.addColorStop(0, '#fff4be'); g.addColorStop(0.55, '#e8bc4a'); g.addColorStop(0.84, '#5e4314'); g.addColorStop(1, '#14110c');
+  }
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+
+  // Delicate curved organic veins (thin tapering strokes, NOT spokes)
+  ctx.strokeStyle = 'rgba(18,12,8,0.68)';
+  ctx.lineCap = 'round';
+  const veins = [
+    [16,126, 95,62, 224,58, 3.6],
+    [16,128, 108,92, 214,104, 3.0],
+    [16,130, 102,130, 178,144, 2.8],
+    [16,134, 92,168, 168,200, 2.6],
+    [16,138, 68,196, 118,232, 2.4],
+  ];
+  for (const [x0,y0,cx,cy,x1,y1,lw] of veins) {
+    ctx.lineWidth = lw;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx, cy, x1, y1); ctx.stroke();
+  }
+
+  // Natural feathered soft dark outer border rim
+  ctx.strokeStyle = 'rgba(14,10,8,0.88)';
+  ctx.lineWidth = 22;
+  ctx.beginPath();
+  ctx.moveTo(14, 128);
+  ctx.bezierCurveTo(32, 34, 158, 12, 236, 56);
+  ctx.bezierCurveTo(256, 76, 232, 134, 178, 146);
+  ctx.bezierCurveTo(212, 176, 186, 232, 126, 240);
+  ctx.bezierCurveTo(68, 246, 22, 198, 14, 128);
+  ctx.stroke();
+
+  // Subtle translucent highlights along apex margin (tiny irregular flecks)
+  ctx.fillStyle = 'rgba(255,250,235,0.65)';
+  for (const [px, py, pr] of [[226,64,2.8],[232,82,2.4],[222,100,2.2],[204,122,2.2],[184,186,2.4],[164,212,2.2],[136,228,2.0]]) {
+    ctx.beginPath(); ctx.ellipse(px, py, pr * 1.4, pr, -0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
 }
 
 export class ButterflySystem {
-  constructor(count = 14) {
+  constructor(count = 10) {
     this.group = new THREE.Group(); this.group.renderOrder = 22;
     this.butterflies = []; this.heroState = 'flying'; this.landedTimer = 0; this.heroCooldown = 0;
-    const fore = new THREE.Shape(); fore.moveTo(0, 0); fore.bezierCurveTo(0.018, 0.036, 0.068, 0.056, 0.072, 0.022); fore.bezierCurveTo(0.074, 0.002, 0.044, -0.012, 0, -0.006);
-    const hind = new THREE.Shape(); hind.moveTo(0, -0.004); hind.bezierCurveTo(0.036, -0.008, 0.054, -0.024, 0.042, -0.048); hind.bezierCurveTo(0.028, -0.062, 0.008, -0.052, 0, -0.022);
-    const foreGeo = new THREE.ShapeGeometry(fore, 8), hindGeo = new THREE.ShapeGeometry(hind, 8);
-    const bodyGeo = new THREE.CapsuleGeometry(0.0036, 0.042, 4, 8); bodyGeo.rotateX(Math.PI / 2);
-    const antGeoL = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, -0.024), new THREE.Vector3(-0.008, 0.01, -0.042), new THREE.Vector3(-0.016, 0.012, -0.052)), 6, 0.0009, 4, false);
-    const antGeoR = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, -0.024), new THREE.Vector3(0.008, 0.01, -0.042), new THREE.Vector3(0.016, 0.012, -0.052)), 6, 0.0009, 4, false);
-    this.sharedGeos = [foreGeo, hindGeo, bodyGeo, antGeoL, antGeoR]; this.sharedMats = []; this.sharedTexs = [];
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x16120e, roughness: 0.72 }); this.sharedMats.push(bodyMat);
-    const speciesList = ['monarch', 'morpho', 'swallowtail'];
-    for (let i = 0; i < count; i++) {
-      const tex = makeRealisticWingTextures(speciesList[i % speciesList.length]); this.sharedTexs.push(tex);
-      const wingMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.14, side: THREE.DoubleSide, transparent: true, opacity: 0.96 });
-      this.sharedMats.push(wingMat);
-      const root = new THREE.Group(), rPivot = new THREE.Group(), lPivot = new THREE.Group();
-      rPivot.add(new THREE.Mesh(foreGeo, wingMat), new THREE.Mesh(hindGeo, wingMat));
-      const lf = new THREE.Mesh(foreGeo, wingMat); lf.scale.x = -1; const lh = new THREE.Mesh(hindGeo, wingMat); lh.scale.x = -1;
-      lPivot.add(lf, lh);
-      root.add(rPivot, lPivot, new THREE.Mesh(bodyGeo, bodyMat), new THREE.Mesh(antGeoL, bodyMat), new THREE.Mesh(antGeoR, bodyMat));
-      if (i === 0) root.scale.setScalar(1.25);
-      this.group.add(root);
-      this.butterflies.push({ root, rPivot, lPivot, phase: Math.random() * 6.28, speed: 0.36 + Math.random() * 0.4, radius: 1.15 + Math.random() * 2.6, height: 1.2 + Math.random() * 1.35, isHero: i === 0, pos: new THREE.Vector3((Math.random() - 0.5) * 3, 1.5, -1.6 - Math.random() * 2) });
+
+    // Subdivided cambered 3D wing mesh (NOT flat cardboard!)
+    const wingGeo = new THREE.PlaneGeometry(0.088, 0.088, 8, 8);
+    wingGeo.translate(0.042, 0, 0);
+    const wp = wingGeo.attributes.position;
+    for (let i = 0; i < wp.count; i++) {
+      const wx = wp.getX(i), wy = wp.getY(i);
+      wp.setZ(i, Math.sin((wx / 0.088) * Math.PI) * 0.008 - wy * wy * 0.4);
     }
-    // Delicate golden sparkle dust trailing behind the hero butterfly
-    this.trailCount = 48; this.trailPos = new Float32Array(this.trailCount * 3); this.trailIdx = 0;
+    wingGeo.computeVertexNormals();
+
+    const bodyGeo = new THREE.CapsuleGeometry(0.0032, 0.046, 4, 8); bodyGeo.rotateX(Math.PI / 2);
+    const antL = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, -0.024), new THREE.Vector3(-0.008, 0.011, -0.042), new THREE.Vector3(-0.015, 0.013, -0.052)), 6, 0.0008, 4, false);
+    const antR = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, -0.024), new THREE.Vector3(0.008, 0.011, -0.042), new THREE.Vector3(0.015, 0.013, -0.052)), 6, 0.0008, 4, false);
+    this.sharedGeos = [wingGeo, bodyGeo, antL, antR]; this.sharedMats = []; this.sharedTexs = [];
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x16120e, roughness: 0.72 }); this.sharedMats.push(bodyMat);
+    const species = ['monarch', 'morpho', 'swallowtail'];
+
+    for (let i = 0; i < count; i++) {
+      const tex = makeNaturalButterflyWing(species[i % species.length]); this.sharedTexs.push(tex);
+      const wingMat = new THREE.MeshStandardMaterial({
+        map: tex, alphaTest: 0.35, roughness: 0.38, metalness: 0.18,
+        side: THREE.DoubleSide, transparent: true, opacity: 0.96,
+      });
+      this.sharedMats.push(wingMat);
+
+      const root = new THREE.Group();
+      const rPivot = new THREE.Group();
+      const rWing = new THREE.Mesh(wingGeo, wingMat); rWing.rotation.x = -Math.PI / 2; rPivot.add(rWing);
+      const lPivot = new THREE.Group();
+      const lWing = new THREE.Mesh(wingGeo, wingMat); lWing.rotation.x = -Math.PI / 2; lWing.scale.x = -1; lPivot.add(lWing);
+
+      root.add(rPivot, lPivot, new THREE.Mesh(bodyGeo, bodyMat), new THREE.Mesh(antL, bodyMat), new THREE.Mesh(antR, bodyMat));
+      root.scale.setScalar(i === 0 ? 1.18 : 0.72 + Math.random() * 0.32);
+      this.group.add(root);
+      this.butterflies.push({ root, rPivot, lPivot, phase: Math.random() * 6.28, speed: 0.34 + Math.random() * 0.38, radius: 1.2 + Math.random() * 2.5, height: 1.25 + Math.random() * 1.2, isHero: i === 0, pos: new THREE.Vector3((Math.random() - 0.5) * 3, 1.5, -1.6 - Math.random() * 2) });
+    }
+
+    this.trailCount = 42; this.trailPos = new Float32Array(this.trailCount * 3); this.trailIdx = 0;
     this.trailGeo = new THREE.BufferGeometry(); this.trailGeo.setAttribute('position', new THREE.BufferAttribute(this.trailPos, 3));
     this.trailTex = makeSoftDotTexture(48);
-    this.trailMat = new THREE.PointsMaterial({ map: this.trailTex, color: 0xffe49e, size: 0.042, transparent: true, opacity: 0.72, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.trailMat = new THREE.PointsMaterial({ map: this.trailTex, color: 0xffe49e, size: 0.036, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending });
     this.group.add(new THREE.Points(this.trailGeo, this.trailMat));
     this._target = new THREE.Vector3(); this._nextPos = new THREE.Vector3();
   }
-  setOpacity(a) { const v = THREE.MathUtils.clamp(a, 0, 1); for (const m of this.sharedMats) m.opacity = v; this.trailMat.opacity = v * 0.72; this.group.visible = v > 0.01; }
+  setOpacity(a) { const v = THREE.MathUtils.clamp(a, 0, 1); for (const m of this.sharedMats) m.opacity = v; this.trailMat.opacity = v * 0.6; this.group.visible = v > 0.01; }
   resetHero() { this.heroState = 'flying'; this.landedTimer = 0; this.heroCooldown = 0; }
   update(dt, time, pointers = []) {
     if (!this.group.visible) return;
     const safeDt = Math.min(dt, 0.04); if (this.heroCooldown > 0) this.heroCooldown -= safeDt;
     const openHand = pointers.find(p => p.isOpenPalm && (p.isHand || p.handedness !== 'desktop'));
     for (const b of this.butterflies) {
-      const glide = Math.sin(time * 1.35 + b.phase);
-      let flapRate = glide > -0.35 ? 19.0 : 3.2, flapAmp = glide > -0.35 ? 1.12 : 0.24;
+      const glide = Math.sin(time * 1.3 + b.phase);
+      let flapRate = glide > -0.3 ? 18.0 : 2.8, flapAmp = glide > -0.3 ? 1.05 : 0.22;
       if (b.isHero) {
         if (this.heroState === 'flying') {
-          this._target.set(Math.cos(time * b.speed + b.phase) * 1.35, 1.44 + Math.sin(time * 1.7 + b.phase) * 0.22, -1.35 + Math.sin(time * b.speed * 0.85) * 0.65);
+          this._target.set(Math.cos(time * b.speed + b.phase) * 1.3, 1.44 + Math.sin(time * 1.7 + b.phase) * 0.2, -1.35 + Math.sin(time * b.speed * 0.85) * 0.65);
           b.pos.lerp(this._target, safeDt * 1.6); b.root.position.copy(b.pos); b.root.lookAt(this._target);
           if (openHand && this.heroCooldown <= 0) this.heroState = 'approaching';
         } else if (this.heroState === 'approaching') {
           if (!openHand) this.heroState = 'flying';
-          else { this._target.copy(openHand.backOfHandPos).addScaledVector(openHand.backOfHandNormal, 0.026); b.pos.lerp(this._target, safeDt * 2.8); b.root.position.copy(b.pos); b.root.lookAt(this._target); if (b.pos.distanceTo(this._target) < 0.045) { this.heroState = 'landed'; this.landedTimer = 0; } }
+          else { this._target.copy(openHand.backOfHandPos).addScaledVector(openHand.backOfHandNormal, 0.028); b.pos.lerp(this._target, safeDt * 2.8); b.root.position.copy(b.pos); b.root.lookAt(this._target); if (b.pos.distanceTo(this._target) < 0.045) { this.heroState = 'landed'; this.landedTimer = 0; } }
         } else if (this.heroState === 'landed') {
           this.landedTimer += safeDt;
           if (!openHand || this.landedTimer >= 3.0) { this.heroState = 'leaving'; this.heroCooldown = 7.0; }
-          else { b.pos.copy(openHand.backOfHandPos).addScaledVector(openHand.backOfHandNormal, 0.02); b.root.position.copy(b.pos); flapRate = 1.9; flapAmp = 0.22; }
+          else { b.pos.copy(openHand.backOfHandPos).addScaledVector(openHand.backOfHandNormal, 0.024); b.root.position.copy(b.pos); flapRate = 1.8; flapAmp = 0.2; }
         } else { b.pos.y += 0.95 * safeDt; b.pos.x += Math.sin(time * 2.2) * 0.45 * safeDt; b.pos.z -= 0.4 * safeDt; b.root.position.copy(b.pos); if (b.pos.y > 3.5) this.heroState = 'flying'; }
-        // Record hero sparkle trail
         const ti = (this.trailIdx++ % this.trailCount) * 3;
         this.trailPos[ti] = b.pos.x; this.trailPos[ti + 1] = b.pos.y; this.trailPos[ti + 2] = b.pos.z;
         this.trailGeo.attributes.position.needsUpdate = true;
       } else {
         const ang = time * b.speed + b.phase;
-        this._nextPos.set(Math.cos(ang) * b.radius, b.height + Math.sin(time * 2.9 + b.phase) * 0.14 + Math.cos(time * 1.4 + b.phase) * 0.22, -1.2 + Math.sin(ang * 1.15) * b.radius);
+        this._nextPos.set(Math.cos(ang) * b.radius, b.height + Math.sin(time * 2.9 + b.phase) * 0.14 + Math.cos(time * 1.4 + b.phase) * 0.2, -1.2 + Math.sin(ang * 1.15) * b.radius);
         b.root.lookAt(this._nextPos); b.root.position.copy(this._nextPos);
       }
       const flap = Math.sin(time * flapRate + b.phase) * flapAmp + 0.18;
@@ -629,7 +746,51 @@ export class ButterflySystem {
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 3: Heavy Steel-Reinforced Concrete Vault + Hydraulic Slams + Amber Beacon
+// SCENE 3: Falling Calendar Pages (lost years literally raining past you!)
+// ---------------------------------------------------------------------------
+export class FallingCalendarPages {
+  constructor(count = 32) {
+    this.count = count;
+    const texs = ['2019', '2020', '2021', '2022', '2023', '2024', '2025'].map(yr => {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 200;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ddd6c6'; ctx.fillRect(0, 0, 160, 200);
+      ctx.fillStyle = '#782824'; ctx.fillRect(0, 0, 160, 44);
+      ctx.fillStyle = '#fff5ea'; ctx.font = 'bold 26px Georgia, serif'; ctx.textAlign = 'center'; ctx.fillText(yr, 80, 31);
+      ctx.fillStyle = '#262320'; ctx.font = 'bold 62px Georgia, serif'; ctx.fillText(String(1 + Math.floor(Math.random() * 28)), 80, 128);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    });
+    this.texs = texs;
+    this.geo = new THREE.PlaneGeometry(0.16, 0.2, 2, 3);
+    const p = this.geo.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 14) * 0.012);
+    this.geo.computeVertexNormals();
+    this.group = new THREE.Group(); this.group.renderOrder = 19;
+    this.mats = texs.map(t => new THREE.MeshStandardMaterial({ map: t, roughness: 0.72, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+    this.items = [];
+    for (let i = 0; i < count; i++) {
+      const m = new THREE.Mesh(this.geo, this.mats[i % this.mats.length]);
+      m.position.set((Math.random() - 0.5) * 3.4, Math.random() * 3.6 + 0.3, -0.5 - Math.random() * 2.4);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      this.group.add(m);
+      this.items.push({ mesh: m, speed: 0.48 + Math.random() * 0.55, phase: Math.random() * 6.28, rx: (Math.random() - 0.5) * 2.6, ry: (Math.random() - 0.5) * 2.2 });
+    }
+  }
+  setOpacity(a) { const v = THREE.MathUtils.clamp(a, 0, 1); this.mats.forEach(m => m.opacity = v * 0.92); this.group.visible = v > 0.01; }
+  update(dt, time) {
+    if (!this.group.visible) return;
+    for (const it of this.items) {
+      it.mesh.position.y -= it.speed * dt;
+      it.mesh.position.x += Math.sin(time * 1.4 + it.phase) * 0.25 * dt;
+      it.mesh.rotation.x += it.rx * dt; it.mesh.rotation.y += it.ry * dt;
+      if (it.mesh.position.y < 0.04) { it.mesh.position.y = 3.5; it.mesh.position.x = (Math.random() - 0.5) * 3.2; }
+    }
+  }
+  dispose() { this.geo.dispose(); this.mats.forEach(m => m.dispose()); this.texs.forEach(t => t.dispose()); }
+}
+
+// ---------------------------------------------------------------------------
+// SCENE 3: Heavy Steel-Reinforced Concrete Vault + Hydraulic Slams + Soft Bulb Cone
 // ---------------------------------------------------------------------------
 function createConcreteWallTex() {
   const s = 512, c = document.createElement('canvas'); c.width = s; c.height = s;
@@ -674,9 +835,11 @@ export class ShrinkingRoom {
     this.haloTex = makeSoftDotTexture(64);
     this.bulbHaloMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0xffd088, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     const bulbHalo = new THREE.Sprite(this.bulbHaloMat); bulbHalo.scale.set(1.2, 1.2, 1); bulbHalo.position.y = -0.68;
+    this.lampShaft = createSoftVolumetricShaft({ topRadius: 0.12, bottomRadius: 1.45, height: 2.8, color: 0xffd796, opacity: 0 });
+    this.lampShaft.mesh.position.y = -2.08;
     this.lampLight = new THREE.PointLight(0xffdfb0, 0, 10, 1.3); this.lampLight.position.y = -0.74;
     this.beaconLight = new THREE.PointLight(0xff4e2a, 0, 8, 1.6); this.beaconLight.position.set(0, height - 0.3, -1.4);
-    this.lampPivot.add(cord, bulb, bulbHalo, this.lampLight);
+    this.lampPivot.add(cord, bulb, bulbHalo, this.lampShaft.mesh, this.lampLight);
 
     const dCount = 180; this.dustPos = new Float32Array(dCount * 3);
     for (let i = 0; i < dCount; i++) { this.dustPos[i * 3] = (Math.random() - 0.5) * 4.5; this.dustPos[i * 3 + 1] = Math.random() * height; this.dustPos[i * 3 + 2] = (Math.random() - 0.5) * 4.5; }
@@ -687,19 +850,15 @@ export class ShrinkingRoom {
   }
   setState({ radius, opacity, time = 0, moving = false, dt = 0.016, jolt = 0 }) {
     const r = Math.max(this.minRadius, radius), span = r * 2, op = THREE.MathUtils.clamp(opacity, 0, 1);
-    const sx = (Math.random() - 0.5) * jolt * 0.04;
-    const sy = (Math.random() - 0.5) * jolt * 0.03;
-    this.group.position.set(sx, sy, 0);
-    for (const w of this.walls) {
-      w.wrap.position.x = w.dir.x * r; w.wrap.position.z = w.dir.z * r;
-      w.panel.scale.set(span, 1, 1); w.colL.position.x = -r * 0.94; w.colR.position.x = r * 0.94;
-    }
+    this.group.position.set((Math.random() - 0.5) * jolt * 0.04, (Math.random() - 0.5) * jolt * 0.03, 0);
+    for (const w of this.walls) { w.wrap.position.x = w.dir.x * r; w.wrap.position.z = w.dir.z * r; w.panel.scale.set(span, 1, 1); w.colL.position.x = -r * 0.94; w.colR.position.x = r * 0.94; }
     this.floor.scale.set(span, span, 1); this.ceil.scale.set(span, span, 1);
     this.wallMat.opacity = op; this.beamMat.opacity = op; this.floorMat.opacity = op; this.ceilMat.opacity = op;
     const swing = moving ? 0.28 + jolt * 0.25 : 0.08;
     this.lampPivot.rotation.z = Math.sin(time * 2.1) * swing; this.lampPivot.rotation.x = Math.cos(time * 1.4) * swing * 0.6;
     const flicker = 0.8 + 0.2 * Math.sin(time * 26.0) * Math.sin(time * 7.1);
     this.bulbMat.opacity = op * flicker; this.bulbHaloMat.opacity = op * 0.72 * flicker;
+    this.lampShaft.setOpacity(op * 0.16 * flicker); this.lampShaft.update(time);
     this.lampLight.intensity = op * 5.8 * flicker;
     this.beaconLight.intensity = op * (moving ? (1.8 + 1.8 * Math.sin(time * 5.0)) : 0.65);
     this.dustMat.opacity = op * (moving ? 0.7 : 0.16);
@@ -713,17 +872,12 @@ export class ShrinkingRoom {
     this.group.visible = op > 0.01;
   }
   dispose() {
-    this.walls[0].panel.geometry.dispose(); this.walls[0].colL.geometry.dispose();
-    this.floor.geometry.dispose(); this.ceil.geometry.dispose();
-    this.wallMat.dispose(); this.beamMat.dispose(); this.floorMat.dispose(); this.ceilMat.dispose();
-    this.bulbMat.dispose(); this.bulbHaloMat.dispose(); this.haloTex.dispose();
-    this.dustGeo.dispose(); this.dustMat.dispose(); this.wallTex.dispose();
+    this.walls[0].panel.geometry.dispose(); this.walls[0].colL.geometry.dispose(); this.floor.geometry.dispose(); this.ceil.geometry.dispose();
+    this.wallMat.dispose(); this.beamMat.dispose(); this.floorMat.dispose(); this.ceilMat.dispose(); this.bulbMat.dispose();
+    this.bulbHaloMat.dispose(); this.haloTex.dispose(); this.lampShaft.dispose(); this.dustGeo.dispose(); this.dustMat.dispose(); this.wallTex.dispose();
   }
 }
 
-// ---------------------------------------------------------------------------
-// SCENE 3: Giant Monumental Looming Clock + Orbiting Clocks (real animated arrows!)
-// ---------------------------------------------------------------------------
 export class FloatingClocks {
   constructor(count = 6) {
     this.group = new THREE.Group(); this.group.renderOrder = 16;
@@ -764,21 +918,13 @@ export class FloatingClocks {
       const secPivot = new THREE.Group(); secPivot.position.z = 0.018; secPivot.add(new THREE.Mesh(this.secGeo, this.secMat));
       const pin = new THREE.Mesh(this.pinGeo, this.rimMat); pin.position.z = 0.021;
       g.add(body, new THREE.Mesh(this.faceGeo, this.faceMat), new THREE.Mesh(this.rimGeo, this.rimMat), hourPivot, minPivot, secPivot, pin);
-      g.scale.setScalar(scale);
-      return { mesh: g, hourPivot, minPivot, secPivot };
+      g.scale.setScalar(scale); return { mesh: g, hourPivot, minPivot, secPivot };
     };
-
-    // Giant monumental backdrop clock towering right behind the closing room!
-    const giant = buildClock(3.6);
-    giant.mesh.position.set(0, 1.9, -1.58);
-    this.group.add(giant.mesh);
+    const giant = buildClock(3.6); giant.mesh.position.set(0, 1.9, -1.58); this.group.add(giant.mesh);
     this.items.push({ ...giant, baseY: 1.9, phase: 0, secAngle: 0, minAngle: 0, hourAngle: 0, isGiant: true });
-
     for (let i = 0; i < count; i++) {
-      const cl = buildClock(0.95);
-      const ang = (i / count) * Math.PI * 2 + 0.35, dist = 1.46 + (i % 2) * 0.12;
-      cl.mesh.position.set(Math.sin(ang) * dist, 1.45 + (i % 3) * 0.34, -Math.cos(ang) * dist);
-      this.group.add(cl.mesh);
+      const cl = buildClock(0.95), ang = (i / count) * Math.PI * 2 + 0.35, dist = 1.46 + (i % 2) * 0.12;
+      cl.mesh.position.set(Math.sin(ang) * dist, 1.45 + (i % 3) * 0.34, -Math.cos(ang) * dist); this.group.add(cl.mesh);
       this.items.push({ ...cl, baseY: cl.mesh.position.y, phase: i * 1.13, secAngle: Math.random() * 6.28, minAngle: Math.random() * 6.28, hourAngle: Math.random() * 6.28, isGiant: false });
     }
   }
@@ -788,13 +934,10 @@ export class FloatingClocks {
     if (!this.group.visible) return;
     for (const it of this.items) {
       if (it.isGiant) {
-        it.hourPivot.rotation.z -= raceSpeed * 0.04;
-        it.minPivot.rotation.z -= raceSpeed * 0.25;
-        it.secPivot.rotation.z -= raceSpeed * 1.1;
+        it.hourPivot.rotation.z -= raceSpeed * 0.04; it.minPivot.rotation.z -= raceSpeed * 0.25; it.secPivot.rotation.z -= raceSpeed * 1.1;
         if (raceSpeed === 0) it.secPivot.rotation.z = THREE.MathUtils.lerp(it.secPivot.rotation.z, it.secAngle, 0.3);
       } else {
-        it.mesh.position.y = it.baseY + Math.sin(time * 0.72 + it.phase) * 0.05;
-        if (headPos) it.mesh.lookAt(headPos);
+        it.mesh.position.y = it.baseY + Math.sin(time * 0.72 + it.phase) * 0.05; if (headPos) it.mesh.lookAt(headPos);
         it.hourPivot.rotation.z = THREE.MathUtils.lerp(it.hourPivot.rotation.z, it.hourAngle - time * 0.02, 0.25);
         it.minPivot.rotation.z = THREE.MathUtils.lerp(it.minPivot.rotation.z, it.minAngle - time * 0.08 - raceSpeed * 0.15, 0.25);
         it.secPivot.rotation.z = THREE.MathUtils.lerp(it.secPivot.rotation.z, it.secAngle - raceSpeed * 0.6, 0.35);
@@ -807,11 +950,8 @@ export class FloatingClocks {
   }
 }
 
-// ---------------------------------------------------------------------------
-// SCENE 3: TRUE Jagged Irregular Torn Paper Shreds (NO squares! NO dark patches!)
-// ---------------------------------------------------------------------------
 export class ShreddedPhoto {
-  constructor(texture, { width = 1.28, height = 0.96, count = 26 } = {}) {
+  constructor(texture, { width = 1.28, height = 0.96, count = 28 } = {}) {
     this.group = new THREE.Group(); this.group.renderOrder = 24;
     this.width = width; this.height = height; this.state = 'shattered';
     this.frontMat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false });
@@ -821,8 +961,7 @@ export class ShreddedPhoto {
     const clipPoly = (poly, nx, ny, c) => {
       const out = [];
       for (let i = 0; i < poly.length; i++) {
-        const a = poly[i], b = poly[(i + 1) % poly.length];
-        const da = nx * a[0] + ny * a[1] - c, db = nx * b[0] + ny * b[1] - c;
+        const a = poly[i], b = poly[(i + 1) % poly.length], da = nx * a[0] + ny * a[1] - c, db = nx * b[0] + ny * b[1] - c;
         if (da <= 0) { out.push(a); if (db > 0) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }
         else if (db <= 0) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
       }
@@ -831,14 +970,8 @@ export class ShreddedPhoto {
 
     this.pieces = []; this.geos = [];
     for (let i = 0; i < seeds.length; i++) {
-      const [sx, sy] = seeds[i];
-      let poly = [[0, 0], [1, 0], [1, 1], [0, 1]];
-      for (let j = 0; j < seeds.length; j++) {
-        if (i === j) continue;
-        const [ox, oy] = seeds[j], nx = ox - sx, ny = oy - sy, mx = (sx + ox) * 0.5, my = (sy + oy) * 0.5;
-        poly = clipPoly(poly, nx, ny, nx * mx + ny * my);
-        if (poly.length < 3) break;
-      }
+      const [sx, sy] = seeds[i]; let poly = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      for (let j = 0; j < seeds.length; j++) { if (i === j) continue; const [ox, oy] = seeds[j], nx = ox - sx, ny = oy - sy; poly = clipPoly(poly, nx, ny, nx * (sx + ox) * 0.5 + ny * (sy + oy) * 0.5); if (poly.length < 3) break; }
       if (poly.length < 3) continue;
       let cx = 0, cy = 0; for (const p of poly) { cx += p[0]; cy += p[1]; } cx /= poly.length; cy /= poly.length;
       const jagged = [];
@@ -847,29 +980,17 @@ export class ShreddedPhoto {
         const ex = b[0] - a[0], ey = b[1] - a[1], len = Math.hypot(ex, ey);
         if (len > 0.06) {
           const nx = -ey / len, ny = ex / len, steps = len > 0.16 ? 3 : 2;
-          for (let s = 1; s < steps; s++) {
-            const t = s / steps, rip = (Math.random() - 0.5) * 0.018;
-            jagged.push([THREE.MathUtils.clamp(a[0] + ex * t + nx * rip, 0, 1), THREE.MathUtils.clamp(a[1] + ey * t + ny * rip, 0, 1)]);
-          }
+          for (let s = 1; s < steps; s++) { const t = s / steps, rip = (Math.random() - 0.5) * 0.018; jagged.push([THREE.MathUtils.clamp(a[0] + ex * t + nx * rip, 0, 1), THREE.MathUtils.clamp(a[1] + ey * t + ny * rip, 0, 1)]); }
         }
       }
       const verts = [], uvs = [], indices = [], expand = 1.04;
       verts.push(0, 0, 0); uvs.push(cx, cy);
-      for (let k = 0; k < jagged.length; k++) {
-        const pu = jagged[k][0], pv = jagged[k][1];
-        verts.push((pu - cx) * width * expand, (pv - cy) * height * expand, 0); uvs.push(pu, pv);
-      }
+      for (let k = 0; k < jagged.length; k++) { const pu = jagged[k][0], pv = jagged[k][1]; verts.push((pu - cx) * width * expand, (pv - cy) * height * expand, 0); uvs.push(pu, pv); }
       for (let k = 1; k <= jagged.length; k++) indices.push(0, k, k === jagged.length ? 1 : k + 1);
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(indices); this.geos.push(geo);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); geo.setIndex(indices); this.geos.push(geo);
 
-      const pieceGroup = new THREE.Group();
-      const front = new THREE.Mesh(geo, this.frontMat); front.position.z = 0.002;
-      const back = new THREE.Mesh(geo, this.backMat); back.scale.setScalar(1.028);
-      pieceGroup.add(back, front); pieceGroup.renderOrder = 24;
-
+      const pieceGroup = new THREE.Group(), front = new THREE.Mesh(geo, this.frontMat), back = new THREE.Mesh(geo, this.backMat);
+      front.position.z = 0.002; back.scale.setScalar(1.028); pieceGroup.add(back, front); pieceGroup.renderOrder = 24;
       const tx = (cx - 0.5) * width, ty = (cy - 0.5) * height, tz = i * 0.0003;
       const scX = tx * 1.65 + (Math.random() - 0.5) * 0.72, scY = ty * 1.55 + (Math.random() - 0.5) * 0.52, scZ = (Math.random() - 0.5) * 0.65;
       const scRot = new THREE.Euler((Math.random() - 0.5) * 1.35, (Math.random() - 0.5) * 1.35, (Math.random() - 0.5) * 1.45);
@@ -878,7 +999,7 @@ export class ShreddedPhoto {
     }
     this._v = new THREE.Vector3();
   }
-  setState(newState) { this.state = newState; }
+  setState(s) { this.state = s; }
   update(dt, time) {
     const safeDt = Math.min(dt, 0.04);
     for (const p of this.pieces) {
@@ -906,69 +1027,61 @@ export class ShreddedPhoto {
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 4: Cathedral of Light (obsidian mirror floor + star pillars + glowing hand threads!)
+// SCENE 4: Cathedral of Light (obsidian mirror floor + soft glowing pillars + rising lantern prayers!)
 // ---------------------------------------------------------------------------
 export class CathedralOfLight {
   constructor() {
     this.group = new THREE.Group();
     this.dotTex = makeSoftDotTexture(64);
-
-    // Glossy obsidian mirror floor reflecting golden pool & parents' warm beacons
     this.floorGeo = new THREE.CircleGeometry(20, 48); this.floorGeo.rotateX(-Math.PI / 2);
     this.floorMat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.14, metalness: 0.88, transparent: true, opacity: 0.92 });
     this.floor = new THREE.Mesh(this.floorGeo, this.floorMat); this.floor.position.y = -0.015; this.floor.renderOrder = -3;
 
-    // Soaring faint cathedral pillars of golden light fading into infinite void
-    this.pillarGeo = new THREE.CylinderGeometry(0.18, 0.42, 11, 14, 1, true);
-    this.pillarMat = new THREE.MeshBasicMaterial({ color: 0xffd78c, transparent: true, opacity: 0.055, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.shafts = [];
     for (let i = 0; i < 6; i++) {
       const side = i % 2 === 0 ? -1 : 1, row = Math.floor(i / 2);
-      const p = new THREE.Mesh(this.pillarGeo, this.pillarMat);
-      p.position.set(side * (2.6 + row * 0.7), 5.2, -3.2 - row * 2.6);
-      this.group.add(p);
+      const s = createSoftVolumetricShaft({ topRadius: 0.25, bottomRadius: 0.95, height: 11.0, color: 0xffd78c, opacity: 0.1 });
+      s.mesh.position.set(side * (2.6 + row * 0.7), 5.2, -3.2 - row * 2.6);
+      this.group.add(s.mesh); this.shafts.push(s);
     }
 
-    // Cosmic drifting golden star-dust in the dark void
+    // Warm rising prayer-lantern motes drifting heavenward around the viewer
     this.starCount = 260; this.starPos = new Float32Array(this.starCount * 3);
     for (let i = 0; i < this.starCount; i++) {
-      const r = 1.6 + Math.random() * 11, a = Math.random() * Math.PI * 2;
+      const r = 1.6 + Math.random() * 10, a = Math.random() * Math.PI * 2;
       this.starPos[i * 3] = Math.cos(a) * r; this.starPos[i * 3 + 1] = 0.2 + Math.random() * 6.5; this.starPos[i * 3 + 2] = Math.sin(a) * r - 1.5;
     }
     this.starGeo = new THREE.BufferGeometry(); this.starGeo.setAttribute('position', new THREE.BufferAttribute(this.starPos, 3));
-    this.starMat = new THREE.PointsMaterial({ map: this.dotTex, color: 0xffe8b8, size: 0.065, transparent: true, opacity: 0.65, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.starMat = new THREE.PointsMaterial({ map: this.dotTex, color: 0xffdf9e, size: 0.082, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending });
     this.stars = new THREE.Points(this.starGeo, this.starMat);
 
-    // Interactive luminous golden thread curves connecting Mom & Dad's hands to yours!
     this.threadMatL = new THREE.LineBasicMaterial({ color: 0xffe3a3, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
     this.threadMatR = new THREE.LineBasicMaterial({ color: 0xffe3a3, transparent: true, opacity: 0, blending: THREE.AdditiveBlending });
     this.threadGeoL = new THREE.BufferGeometry(); this.threadGeoR = new THREE.BufferGeometry();
     this.threadL = new THREE.Line(this.threadGeoL, this.threadMatL); this.threadL.renderOrder = 26;
     this.threadR = new THREE.Line(this.threadGeoR, this.threadMatR); this.threadR.renderOrder = 26;
-
     this.group.add(this.floor, this.stars, this.threadL, this.threadR);
     this._mid = new THREE.Vector3();
   }
   updateThreads(momPos, dadPos, handTarget, strength, time) {
     const draw = (from, geo, mat) => {
       if (strength <= 0.02) { mat.opacity = 0; return; }
-      this._mid.copy(from).lerp(handTarget, 0.5);
-      this._mid.y += Math.sin(time * 3.0) * 0.14 + 0.18;
-      const curve = new THREE.QuadraticBezierCurve3(from, this._mid, handTarget);
-      geo.setFromPoints(curve.getPoints(18));
+      this._mid.copy(from).lerp(handTarget, 0.5); this._mid.y += Math.sin(time * 3.0) * 0.14 + 0.18;
+      geo.setFromPoints(new THREE.QuadraticBezierCurve3(from, this._mid, handTarget).getPoints(18));
       mat.opacity = Math.min(1, strength);
     };
-    draw(momPos, this.threadGeoL, this.threadMatL);
-    draw(dadPos, this.threadGeoR, this.threadMatR);
+    draw(momPos, this.threadGeoL, this.threadMatL); draw(dadPos, this.threadGeoR, this.threadMatR);
   }
   update(dt, time) {
+    this.shafts.forEach(s => s.update(time));
     for (let i = 0; i < this.starCount; i++) {
-      this.starPos[i * 3 + 1] += Math.sin(time * 0.5 + i) * 0.03 * dt + 0.02 * dt;
+      this.starPos[i * 3 + 1] += Math.sin(time * 0.5 + i) * 0.04 * dt + 0.06 * dt;
       if (this.starPos[i * 3 + 1] > 6.8) this.starPos[i * 3 + 1] = 0.2;
     }
     this.starGeo.attributes.position.needsUpdate = true;
   }
   dispose() {
-    this.floorGeo.dispose(); this.floorMat.dispose(); this.pillarGeo.dispose(); this.pillarMat.dispose();
+    this.floorGeo.dispose(); this.floorMat.dispose(); this.shafts.forEach(s => s.dispose());
     this.starGeo.dispose(); this.starMat.dispose(); this.threadGeoL.dispose(); this.threadGeoR.dispose();
     this.threadMatL.dispose(); this.threadMatR.dispose(); this.dotTex.dispose();
   }
@@ -1013,26 +1126,32 @@ export function createLightPortal() {
   };
 }
 
+// Soft Fresnel volumetric mosque sunbeams (zero sharp edges!)
 export function createMosqueAtmosphere() {
   const group = new THREE.Group(); group.renderOrder = 20;
-  const beamGeo = new THREE.ConeGeometry(1.35, 8.2, 24, 1, true);
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe7ad, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(beamGeo, beamMat); b.position.set(-1.9 + i * 1.9, 3.1, -2.5 + i * 0.5); b.rotation.z = -0.36; b.rotation.x = 0.14; group.add(b); }
+  const shafts = [];
+  for (let i = 0; i < 4; i++) {
+    const s = createSoftVolumetricShaft({ topRadius: 0.35, bottomRadius: 1.95, height: 8.8, color: 0xffe8b0, opacity: 0 });
+    s.mesh.position.set(-2.4 + i * 1.6, 3.4, -2.6 + (i % 2) * 0.6);
+    s.mesh.rotation.z = -0.34; s.mesh.rotation.x = 0.14;
+    group.add(s.mesh); shafts.push(s);
+  }
   const dustCount = 260, pos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) { pos[i * 3] = (Math.random() - 0.5) * 9; pos[i * 3 + 1] = 0.3 + Math.random() * 4.2; pos[i * 3 + 2] = (Math.random() - 0.5) * 9; }
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const dustTex = makeSoftDotTexture(48);
-  const dustMat = new THREE.PointsMaterial({ color: 0xffefc2, size: 0.044, map: dustTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const dustMat = new THREE.PointsMaterial({ color: 0xffefc2, size: 0.048, map: dustTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   group.add(new THREE.Points(dustGeo, dustMat));
   return {
     group,
-    setIntensity(a) { const v = THREE.MathUtils.clamp(a, 0, 1); beamMat.opacity = v * 0.11; dustMat.opacity = v * 0.72; group.visible = v > 0.01; },
+    setIntensity(a) { const v = THREE.MathUtils.clamp(a, 0, 1); shafts.forEach(s => s.setOpacity(v * 0.18)); dustMat.opacity = v * 0.72; group.visible = v > 0.01; },
     update(dt, time) {
       if (!group.visible) return;
+      shafts.forEach(s => s.update(time));
       for (let i = 0; i < dustCount; i++) { pos[i * 3 + 1] += Math.sin(time * 0.4 + i) * 0.04 * dt + 0.025 * dt; pos[i * 3] += Math.cos(time * 0.3 + i * 0.7) * 0.03 * dt; if (pos[i * 3 + 1] > 4.6) pos[i * 3 + 1] = 0.35; }
       dustGeo.attributes.position.needsUpdate = true;
     },
-    dispose() { beamGeo.dispose(); beamMat.dispose(); dustGeo.dispose(); dustMat.dispose(); dustTex.dispose(); },
+    dispose() { shafts.forEach(s => s.dispose()); dustGeo.dispose(); dustMat.dispose(); dustTex.dispose(); },
   };
 }
 
@@ -1045,6 +1164,45 @@ export function createSkyGradient() {
   });
   const geo = new THREE.SphereGeometry(48, 24, 16), mesh = new THREE.Mesh(geo, mat); mesh.renderOrder = -20;
   return { mesh, setColors(t, b) { mat.uniforms.uTop.value.set(t); mat.uniforms.uBottom.value.set(b); }, dispose() { geo.dispose(); mat.dispose(); } };
+}
+
+export class ParticleBurst {
+  constructor({ count = 340, size = 0.055, color = 0xffe29c, additive = true } = {}) {
+    this.count = count; this.pos = new Float32Array(count * 3); this.vel = new Float32Array(count * 3);
+    this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.tex = makeSoftDotTexture(64);
+    this.mat = new THREE.PointsMaterial({ color, size, map: this.tex, transparent: true, opacity: 0, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    this.points = new THREE.Points(this.geo, this.mat); this.points.visible = false; this.points.frustumCulled = false; this.points.renderOrder = 22;
+    this.active = false; this.age = 0; this.duration = 4.5; this.wind = new THREE.Vector3(); this.lift = 0.4; this.convergeTarget = null;
+  }
+  emit({ origin, spread = 0.28, color = null, wind = null, lift = 0.5, speed = 0.75, duration = 4.5, convergeTarget = null }) {
+    if (color !== null) this.mat.color.set(color); if (wind) this.wind.copy(wind); else this.wind.set(0, 0, 0);
+    this.lift = lift; this.duration = duration; this.convergeTarget = convergeTarget; this.age = 0;
+    this.active = true; this.points.visible = true; this.mat.opacity = 1;
+    for (let i = 0; i < this.count; i++) {
+      const i3 = i * 3;
+      this.pos[i3] = origin.x + (Math.random() - 0.5) * spread; this.pos[i3 + 1] = origin.y + (Math.random() - 0.5) * spread * 1.4; this.pos[i3 + 2] = origin.z + (Math.random() - 0.5) * spread;
+      this.vel[i3] = (Math.random() - 0.5) * speed; this.vel[i3 + 1] = Math.random() * 0.9 * speed + lift * 0.5; this.vel[i3 + 2] = (Math.random() - 0.5) * speed;
+    }
+    this.geo.attributes.position.needsUpdate = true;
+  }
+  update(dt) {
+    if (!this.active) return; this.age += dt; const t = this.age / this.duration;
+    if (t >= 1) { this.active = false; this.points.visible = false; this.mat.opacity = 0; return; }
+    for (let i = 0; i < this.count; i++) {
+      const i3 = i * 3;
+      if (this.convergeTarget && t > 0.28) {
+        this.pos[i3] = THREE.MathUtils.lerp(this.pos[i3], this.convergeTarget.x, dt * 1.8);
+        this.pos[i3 + 1] = THREE.MathUtils.lerp(this.pos[i3 + 1], this.convergeTarget.y, dt * 1.8);
+        this.pos[i3 + 2] = THREE.MathUtils.lerp(this.pos[i3 + 2], this.convergeTarget.z, dt * 1.8);
+      } else {
+        this.vel[i3] += this.wind.x * dt * 0.52; this.vel[i3 + 1] += this.lift * dt * 0.42; this.vel[i3 + 2] += this.wind.z * dt * 0.45;
+        this.pos[i3] += this.vel[i3] * dt; this.pos[i3 + 1] += this.vel[i3 + 1] * dt; this.pos[i3 + 2] += this.vel[i3 + 2] * dt;
+      }
+    }
+    this.geo.attributes.position.needsUpdate = true; this.mat.opacity = Math.pow(1 - t, 1.15);
+  }
+  dispose() { this.geo.dispose(); this.mat.dispose(); this.tex.dispose(); }
 }
 
 export class AudioEngine {
@@ -1101,9 +1259,7 @@ export class AudioEngine {
     src.connect(lp); lp.connect(g); g.connect(this.master); src.start(now);
   }
   playHydraulicSlam() {
-    if (!this.ctx) return; const now = this.ctx.currentTime;
-    // Deep metallic thud + grinding concrete echo
-    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    if (!this.ctx) return; const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(92, now); o.frequency.exponentialRampToValueAtTime(26, now + 0.65);
     g.gain.setValueAtTime(0.01, now); g.gain.linearRampToValueAtTime(0.75, now + 0.04); g.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
     o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 0.95);
