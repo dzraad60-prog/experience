@@ -6,7 +6,7 @@ import { VSplatLoader, SplatClipLoader } from '@viggle/splat-engine-three';
 const { SplatMesh } = SparkMod;
 
 // ---------------------------------------------------------------------------
-// Mixamo FBX -> VSplat skeleton animation bridge (preserved from original)
+// Mixamo FBX -> VSplat skeleton animation bridge
 // ---------------------------------------------------------------------------
 const VSPLAT_MAP = {
   Hips: 'pelvis', Spine: 'spine_01', Spine1: 'spine_02', Spine2: 'spine_03',
@@ -24,10 +24,7 @@ for (const [side, sfx] of [['Left', '_l'], ['Right', '_r']]) {
   }
 }
 const VSPLAT_PREFER_CHILD = {
-  Hips: 'Spine',
-  Spine2: 'Neck',
-  LeftHand: 'LeftHandMiddle1',
-  RightHand: 'RightHandMiddle1',
+  Hips: 'Spine', Spine2: 'Neck', LeftHand: 'LeftHandMiddle1', RightHand: 'RightHandMiddle1',
 };
 const VSPLAT_ONE = new THREE.Vector3(1, 1, 1);
 const vsShort = n => String(n || '').replace(/^mixamorig\d*:?/, '');
@@ -108,8 +105,7 @@ function writeClipGlb(json, bin, joints, rotArr, transArr, frameTimes, clipName)
     return json.accessors.length - 1;
   };
   const timeAcc = addAccessor(new Float32Array(frameTimes), 'SCALAR', N, {
-    min: [frameTimes[0]],
-    max: [frameTimes[N - 1]],
+    min: [frameTimes[0]], max: [frameTimes[N - 1]],
   });
   const samplers = [], channels = [];
   for (const n of joints) {
@@ -285,7 +281,7 @@ function retargetFbxToGlb(FBXLoaderClass, fbxBuffer, skeletonBuffer, { clipName 
 }
 
 // ---------------------------------------------------------------------------
-// Atmospheric photographic fallbacks (only used if a real file is missing)
+// Atmospheric Fallbacks
 // ---------------------------------------------------------------------------
 function makeFallbackTexture(type = 'frame', label = '') {
   const c = document.createElement('canvas');
@@ -295,14 +291,14 @@ function makeFallbackTexture(type = 'frame', label = '') {
     const g = ctx.createRadialGradient(256, 170, 24, 256, 192, 270);
     g.addColorStop(0, '#ffd89b'); g.addColorStop(0.55, '#8c5a3e'); g.addColorStop(1, '#14131a');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 384);
-    ctx.fillStyle = 'rgba(255,240,210,0.9)';
+    ctx.fillStyle = 'rgba(255,240,210,0.92)';
     const person = (x, y, r, w, h) => {
       ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.roundRect(x - w / 2, y + r + 8, w, h, 26); ctx.fill();
     };
     person(170, 150, 34, 86, 175);
     person(342, 156, 31, 78, 168);
-    ctx.fillStyle = 'rgba(255,214,148,0.95)';
+    ctx.fillStyle = 'rgba(255,214,148,0.96)';
     person(256, 198, 25, 62, 134);
   } else {
     const g = ctx.createLinearGradient(0, 0, 512, 384);
@@ -313,8 +309,8 @@ function makeFallbackTexture(type = 'frame', label = '') {
     ctx.beginPath(); ctx.roundRect(190, 200, 132, 145, 32); ctx.fill();
     ctx.direction = 'rtl'; ctx.textAlign = 'center';
     ctx.font = 'bold 28px "Cairo", Tahoma, sans-serif';
-    ctx.fillStyle = 'rgba(255,244,225,0.82)';
-    ctx.fillText(label || 'صورة مفقودة', 256, 336);
+    ctx.fillStyle = 'rgba(255,244,225,0.85)';
+    ctx.fillText(label || 'صورة', 256, 336);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -325,7 +321,7 @@ function buildDrugFallback() {
   const group = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.BoxGeometry(0.18, 0.24, 0.085),
-    new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.38, metalness: 0.52, emissive: 0x3b131a, emissiveIntensity: 0.55 })
+    new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.36, metalness: 0.55, emissive: 0x3b131a, emissiveIntensity: 0.55 })
   );
   const band = new THREE.Mesh(
     new THREE.BoxGeometry(0.184, 0.028, 0.089),
@@ -338,29 +334,18 @@ function buildDrugFallback() {
 
 export function buildQuranFallback() {
   const group = new THREE.Group();
-  const coverMat = new THREE.MeshStandardMaterial({
-    color: 0x0b3d2e, roughness: 0.44, metalness: 0.28, emissive: 0x08261c, emissiveIntensity: 0.38,
-  });
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xe6be63, roughness: 0.22, metalness: 0.92, emissive: 0x9c721a, emissiveIntensity: 0.32,
-  });
-  const pagesMat = new THREE.MeshStandardMaterial({
-    color: 0xf4ebd4, roughness: 0.85, metalness: 0.0, emissive: 0xffdf99, emissiveIntensity: 0.14,
-  });
+  const coverMat = new THREE.MeshStandardMaterial({ color: 0x0b3d2e, roughness: 0.44, metalness: 0.28, emissive: 0x08261c, emissiveIntensity: 0.38 });
+  const goldMat = new THREE.MeshStandardMaterial({ color: 0xe6be63, roughness: 0.22, metalness: 0.92, emissive: 0x9c721a, emissiveIntensity: 0.32 });
+  const pagesMat = new THREE.MeshStandardMaterial({ color: 0xf4ebd4, roughness: 0.85, emissive: 0xffdf99, emissiveIntensity: 0.14 });
   const book = new THREE.Group();
   const cover = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.056), coverMat);
-  const pages = new THREE.Mesh(new THREE.BoxGeometry(0.228, 0.304, 0.042), pagesMat);
-  pages.position.x = 0.008;
-  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.322, 0.062), goldMat);
-  spine.position.x = -0.114;
+  const pages = new THREE.Mesh(new THREE.BoxGeometry(0.228, 0.304, 0.042), pagesMat); pages.position.x = 0.008;
+  const spine = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.322, 0.062), goldMat); spine.position.x = -0.114;
   const frameGeo = new THREE.RingGeometry(0.055, 0.068, 8);
-  const fFront = new THREE.Mesh(frameGeo, goldMat);
-  fFront.position.set(0.01, 0, 0.0295);
-  const fBack = fFront.clone();
-  fBack.rotation.y = Math.PI; fBack.position.z = -0.0295;
+  const fFront = new THREE.Mesh(frameGeo, goldMat); fFront.position.set(0.01, 0, 0.0295);
+  const fBack = fFront.clone(); fBack.rotation.y = Math.PI; fBack.position.z = -0.0295;
   book.add(cover, pages, spine, fFront, fBack);
-  book.rotation.x = -0.2;
-  group.add(book);
+  book.rotation.x = -0.2; group.add(book);
   return group;
 }
 
@@ -368,24 +353,18 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x1a1f28, pose = 
   const root = new THREE.Group();
   root.renderOrder = 15;
   const mat = new THREE.MeshStandardMaterial({
-    color, emissive, emissiveIntensity: 0.38, roughness: 0.65, metalness: 0.08, transparent: true, opacity: 0.94,
+    color, emissive, emissiveIntensity: 0.42, roughness: 0.62, metalness: 0.08,
+    transparent: true, opacity: 0.95, fog: false, // NEVER obscured by fog!
   });
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 8, 16), mat);
-  torso.position.y = 1.12;
-  const headPivot = new THREE.Group();
-  headPivot.position.y = 1.54;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 16), mat);
-  head.position.y = 0.09; headPivot.add(head);
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 8, 16), mat); torso.position.y = 1.12;
+  const headPivot = new THREE.Group(); headPivot.position.y = 1.54;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 16), mat); head.position.y = 0.09; headPivot.add(head);
   const armL = new THREE.Group(); armL.position.set(-0.24, 1.38, 0);
-  const armLMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.46, 6, 12), mat);
-  armLMesh.position.y = -0.24; armL.add(armLMesh);
+  const armLM = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.46, 6, 12), mat); armLM.position.y = -0.24; armL.add(armLM);
   const armR = new THREE.Group(); armR.position.set(0.24, 1.38, 0);
-  const armRMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.46, 6, 12), mat);
-  armRMesh.position.y = -0.24; armR.add(armRMesh);
-  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.68, 6, 12), mat);
-  legL.position.set(-0.1, 0.44, 0);
-  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.68, 6, 12), mat);
-  legR.position.set(0.1, 0.44, 0);
+  const armRM = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.46, 6, 12), mat); armRM.position.y = -0.24; armR.add(armRM);
+  const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.68, 6, 12), mat); legL.position.set(-0.1, 0.44, 0);
+  const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.68, 6, 12), mat); legR.position.set(0.1, 0.44, 0);
   root.add(torso, headPivot, armL, armR, legL, legR);
 
   let elapsed = 0;
@@ -394,10 +373,9 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x1a1f28, pose = 
     update(dt) {
       elapsed += dt;
       if (pose === 'broken') {
-        const lift = THREE.MathUtils.clamp((elapsed - 6) / 8, 0, 1);
-        const shiver = (1 - lift * 0.7) * Math.sin(elapsed * 26) * 0.008;
+        const lift = THREE.MathUtils.clamp((elapsed - 5) / 7, 0, 1);
         torso.rotation.x = THREE.MathUtils.lerp(0.38, 0.05, lift);
-        torso.position.x = shiver;
+        torso.position.x = (1 - lift * 0.7) * Math.sin(elapsed * 26) * 0.008;
         headPivot.rotation.x = THREE.MathUtils.lerp(0.55, -0.05, lift);
         armL.rotation.x = THREE.MathUtils.lerp(-0.5, -0.1, lift);
         armR.rotation.x = THREE.MathUtils.lerp(-0.5, -0.1, lift);
@@ -417,7 +395,7 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x1a1f28, pose = 
 }
 
 // ---------------------------------------------------------------------------
-// Asset Manager (fixes renderOrder, per-SPZ orientation, & picture probing)
+// Asset Manager (fast parallel preloading, fog-free .vsplat, texture cache)
 // ---------------------------------------------------------------------------
 export class AssetManager {
   constructor({ onLog = console.warn } = {}) {
@@ -428,6 +406,7 @@ export class AssetManager {
     this.skeletonJointCount = 0;
     this.skeletonPromise = null;
     this.byteCache = new Map();
+    this.textureCache = new Map();
     this.manifestCache = null;
     this.warned = new Set();
   }
@@ -483,29 +462,49 @@ export class AssetManager {
     return this.skeletonPromise;
   }
 
+  /**
+   * Non-blocking background preload of ALL lightweight & medium assets so
+   * scene switches happen instantaneously with zero waiting curtain!
+   */
+  preloadAll() {
+    const all = [
+      './models/skeleton.glb',
+      './models/myfriend.fbx',
+      './models/mom.fbx',
+      './models/dad.fbx',
+      './models/drug.glb',
+      './models/quran.glb',
+      './models/storm.spz',
+      './models/spring.spz',
+      './models/mosque.spz',
+      './models/myfriend.vsplat',
+      './models/mom.vsplat',
+      './models/dad.vsplat',
+      './pictures/manifest.json',
+    ];
+    for (const u of all) this.fetchBytes(u).catch(() => {});
+    this.loadPictureManifest().then(m => {
+      for (const f of m.frames) this.loadTextureSafe(f, 'frame');
+      this.loadTextureSafe(m.family, 'family');
+      for (const mem of m.memories) this.loadTextureSafe(mem, 'memory');
+    }).catch(() => {});
+  }
+
   async preloadScene(sceneId) {
     const urls = {
       1: ['./models/storm.spz', './models/myfriend.vsplat', './models/myfriend.fbx', './models/drug.glb'],
       2: ['./models/spring.spz'],
       3: ['./pictures/manifest.json'],
-      4: ['./models/mom.vsplat', './models/mom.glb', './models/dad.vsplat', './models/dad.glb'],
-      5: ['./models/mosque.spz', './models/myfriend.vsplat'],
+      4: ['./models/mom.vsplat', './models/mom.fbx', './models/dad.vsplat', './models/dad.fbx'],
+      5: ['./models/mosque.spz', './models/myfriend.vsplat', './models/quran.glb'],
     }[sceneId] || [];
     for (const u of urls) this.fetchBytes(u).catch(() => {});
   }
 
-  /**
-   * Loads an .spz environment ALWAYS rendered behind .vsplat characters (renderOrder = -10)
-   * with explicit per-scene rotationX (no blind flip of Y-up scenes like spring.spz!).
-   */
   async loadSplat(url, { rotationX = 0, lod = true } = {}) {
     try {
       const bytes = await this.fetchBytes(url);
-      const splat = new SplatMesh({
-        fileBytes: bytes.slice(0),
-        fileName: url.split('/').pop(),
-        lod,
-      });
+      const splat = new SplatMesh({ fileBytes: bytes.slice(0), fileName: url.split('/').pop(), lod });
       await splat.initialized;
       splat.frustumCulled = false;
       splat.rotation.x = rotationX;
@@ -513,24 +512,18 @@ export class AssetManager {
       splat.traverse?.(n => {
         n.renderOrder = -10;
         const mats = Array.isArray(n.material) ? n.material : (n.material ? [n.material] : []);
-        for (const m of mats) {
-          m.depthWrite = false; // NEVER occlude foreground .vsplat characters!
-        }
+        for (const m of mats) m.depthWrite = false;
       });
       splat.updateMatrixWorld(true);
       return {
-        object: splat,
-        isFallback: false,
+        object: splat, isFallback: false,
         setOpacity(a) { splat.opacity = THREE.MathUtils.clamp(a, 0, 1); },
         flip() {
           splat.rotation.x = Math.abs(splat.rotation.x) > 1.0 ? 0 : Math.PI;
           splat.updateMatrixWorld(true);
           return splat.rotation.x;
         },
-        setRotationX(rad) {
-          splat.rotation.x = rad;
-          splat.updateMatrixWorld(true);
-        },
+        setRotationX(rad) { splat.rotation.x = rad; splat.updateMatrixWorld(true); },
         dispose() { try { splat.dispose?.(); } catch {} },
       };
     } catch (err) {
@@ -540,15 +533,9 @@ export class AssetManager {
   }
 
   /**
-   * Loads a .vsplat character guaranteed to render IN FRONT of background .spz (renderOrder = 15).
+   * Loads .vsplat character GUARANTEED immune to scene fog & background .spz occlusion!
    */
-  async loadVSplatCharacter({
-    modelUrl,
-    animUrl,
-    fallbackPose = 'standing',
-    fallbackColor = 0xd6cfc7,
-    fallbackEmissive = 0x1a1f28,
-  }) {
+  async loadVSplatCharacter({ modelUrl, animUrl, fallbackPose = 'standing', fallbackColor = 0xd6cfc7, fallbackEmissive = 0x1a1f28 }) {
     try {
       const modelBytes = await this.fetchBytes(modelUrl);
       const model = await new VSplatLoader().parseAsync(modelBytes.slice(0));
@@ -557,12 +544,12 @@ export class AssetManager {
       model.traverse(n => {
         n.userData.isVsplat = true;
         n.frustumCulled = false;
-        n.renderOrder = 15; // Always draw AFTER background .spz (-10)!
+        n.renderOrder = 15;
         const mats = Array.isArray(n.material) ? n.material : (n.material ? [n.material] : []);
         for (const m of mats) {
+          m.fog = false;         // NEVER hidden or washed out by storm fog!
           m.depthWrite = false;
-          // Disable depthTest against background splat noise so character is never swallowed
-          m.depthTest = false;
+          m.depthTest = false;   // NEVER swallowed by background .spz noise!
         }
       });
 
@@ -573,7 +560,7 @@ export class AssetManager {
           let animBytes = await this.fetchBytes(animUrl);
           if (ext === 'fbx') {
             await this.loadDefaultSkeleton();
-            if (!this.skeletonBytes) throw new Error('models/skeleton.glb missing for FBX retargeting');
+            if (!this.skeletonBytes) throw new Error('models/skeleton.glb missing');
             const FBXLoaderClass = await this.ensureFBXLoader();
             animBytes = retargetFbxToGlb(FBXLoaderClass, animBytes.slice(0), this.skeletonBytes, {
               clipName: animUrl.split('/').pop().replace(/\.fbx$/i, ''),
@@ -593,23 +580,14 @@ export class AssetManager {
 
       return {
         object: model, isVsplat: true, hasAnimation: Boolean(clip),
-        update(dt) {
-          if (clip && !model.paused && typeof model.update === 'function') model.update(dt);
-        },
+        update(dt) { if (clip && !model.paused && typeof model.update === 'function') model.update(dt); },
         setOpacity(a) {
           model.visible = a > 0.01;
-          model.traverse?.(n => {
-            if (n.opacity !== undefined) n.opacity = THREE.MathUtils.clamp(a, 0, 1);
-          });
+          model.traverse?.(n => { if (n.opacity !== undefined) n.opacity = THREE.MathUtils.clamp(a, 0, 1); });
         },
         stop() { try { model.stop?.(); } catch {} },
-        dispose() {
-          try { model.stop?.(); } catch {}
-          model.traverse?.(n => { if (n.dispose) n.dispose(); });
-        },
-        getCenterWorld(t = new THREE.Vector3()) {
-          return model.getWorldPosition(t).add(new THREE.Vector3(0, 1.05, 0));
-        },
+        dispose() { try { model.stop?.(); } catch {} model.traverse?.(n => { if (n.dispose) n.dispose(); }); },
+        getCenterWorld(t = new THREE.Vector3()) { return model.getWorldPosition(t).add(new THREE.Vector3(0, 1.05, 0)); },
       };
     } catch (err) {
       this.warnOnce(modelUrl, `لم يُعثر على ${modelUrl} (${err.message}) — شخصية بديلة.`);
@@ -620,25 +598,16 @@ export class AssetManager {
   async loadGlbOrFallback(url, fallbackBuilder, targetHeight = null) {
     try {
       const bytes = await this.fetchBytes(url);
-      const gltf = await new Promise((resolve, reject) => {
-        this.gltfLoader.parse(bytes.slice(0), '', resolve, reject);
-      });
+      const gltf = await new Promise((res, rej) => this.gltfLoader.parse(bytes.slice(0), '', res, rej));
       const obj = gltf.scene;
       if (targetHeight) {
-        const box = new THREE.Box3().setFromObject(obj);
-        const size = box.getSize(new THREE.Vector3());
-        if (size.y > 0.001) obj.scale.multiplyScalar(targetHeight / size.y);
+        const s = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
+        if (s.y > 0.001) obj.scale.multiplyScalar(targetHeight / s.y);
       }
       obj.traverse(n => { n.renderOrder = 22; });
       return {
         object: obj, isFallback: false,
-        dispose() {
-          obj.traverse(n => {
-            n.geometry?.dispose?.();
-            if (Array.isArray(n.material)) n.material.forEach(m => m.dispose?.());
-            else n.material?.dispose?.();
-          });
-        },
+        dispose() { obj.traverse(n => { n.geometry?.dispose?.(); (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => m?.dispose?.()); }); },
       };
     } catch (err) {
       this.warnOnce(url, `لم يُعثر على ${url} (${err.message}) — مجسم بديل.`);
@@ -646,35 +615,20 @@ export class AssetManager {
       obj.traverse(n => { n.renderOrder = 22; });
       return {
         object: obj, isFallback: true,
-        dispose() {
-          obj.traverse(n => {
-            n.geometry?.dispose?.();
-            if (Array.isArray(n.material)) n.material.forEach(m => m.dispose?.());
-            else n.material?.dispose?.();
-          });
-        },
+        dispose() { obj.traverse(n => { n.geometry?.dispose?.(); (Array.isArray(n.material) ? n.material : [n.material]).forEach(m => m?.dispose?.()); }); },
       };
     }
   }
 
-  loadDrugModel(url = './models/drug.glb') {
-    return this.loadGlbOrFallback(url, buildDrugFallback, 0.24);
-  }
+  loadDrugModel(url = './models/drug.glb') { return this.loadGlbOrFallback(url, buildDrugFallback, 0.24); }
+  loadQuranModel(url = './models/quran.glb') { return this.loadGlbOrFallback(url, buildQuranFallback, 0.34); }
 
-  loadQuranModel(url = './models/quran.glb') {
-    return this.loadGlbOrFallback(url, buildQuranFallback, 0.34);
-  }
-
-  /**
-   * Robust manifest parser: accepts { frames, family, memories }, { images }, or plain string array!
-   */
   async loadPictureManifest() {
     if (this.manifestCache) return this.manifestCache;
     const norm = n => {
       const s = String(n || '').trim();
       if (!s) return '';
-      if (s.startsWith('./') || s.startsWith('http') || s.startsWith('/')) return s;
-      return `./pictures/${s}`;
+      return (s.startsWith('./') || s.startsWith('http') || s.startsWith('/')) ? s : `./pictures/${s}`;
     };
     try {
       const res = await fetch('./pictures/manifest.json', { cache: 'no-cache' });
@@ -688,20 +642,14 @@ export class AssetManager {
           memories: list.filter(u => /memory/i.test(u)),
         };
       } else {
-        const rawFrames = json.frames || json.images || [];
-        const rawMems = json.memories || [];
         this.manifestCache = {
-          frames: rawFrames.map(norm).filter(Boolean),
+          frames: (json.frames || json.images || []).map(norm).filter(Boolean),
           family: json.family ? norm(json.family) : './pictures/family.png',
-          memories: rawMems.map(norm).filter(Boolean),
+          memories: (json.memories || []).map(norm).filter(Boolean),
         };
       }
-      if (!this.manifestCache.frames.length) {
-        this.manifestCache.frames = ['./pictures/frame1.png', './pictures/frame2.png', './pictures/frame3.png'];
-      }
-      if (!this.manifestCache.memories.length) {
-        this.manifestCache.memories = ['./pictures/memory1.png', './pictures/memory2.png', './pictures/memory3.png'];
-      }
+      if (!this.manifestCache.frames.length) this.manifestCache.frames = ['./pictures/frame1.png', './pictures/frame2.png', './pictures/frame3.png'];
+      if (!this.manifestCache.memories.length) this.manifestCache.memories = ['./pictures/memory1.png', './pictures/memory2.png', './pictures/memory3.png'];
     } catch (err) {
       this.warnOnce('manifest', `لم يُعثر على pictures/manifest.json (${err.message}).`);
       this.manifestCache = {
@@ -714,31 +662,31 @@ export class AssetManager {
   }
 
   /**
-   * Automatically probes .png / .jpg / .jpeg / .webp if the exact filename returns 404!
+   * Cached texture loader with automatic extension probing (.png/.jpg/.jpeg/.webp).
+   * Shared cached textures are NOT disposed by individual scenes so revisits are instant!
    */
   async loadTextureSafe(url, fallbackType = 'frame', label = '') {
+    if (this.textureCache.has(url)) return this.textureCache.get(url);
     const loader = new THREE.TextureLoader();
     const base = url.replace(/\.(png|jpe?g|webp)$/i, '');
-    const candidates = [url, `${base}.png`, `${base}.jpg`, `${base}.jpeg`, `${base}.webp`];
-    const unique = [...new Set(candidates)];
+    const unique = [...new Set([url, `${base}.png`, `${base}.jpg`, `${base}.jpeg`, `${base}.webp`])];
 
-    for (const candidate of unique) {
-      const tex = await new Promise(resolve => {
-        loader.load(
-          candidate,
-          loaded => {
+    const promise = (async () => {
+      for (const candidate of unique) {
+        const tex = await new Promise(resolve => {
+          loader.load(candidate, loaded => {
             loaded.colorSpace = THREE.SRGBColorSpace;
             loaded.anisotropy = 4;
+            loaded.minFilter = THREE.LinearMipmapLinearFilter;
             resolve(loaded);
-          },
-          undefined,
-          () => resolve(null)
-        );
-      });
-      if (tex) return tex;
-    }
-
-    this.warnOnce(url, `تعذّر تحميل ${url} (بجميع الصيغ) — عرض بديل.`);
-    return makeFallbackTexture(fallbackType, label);
+          }, undefined, () => resolve(null));
+        });
+        if (tex) return tex;
+      }
+      this.warnOnce(url, `تعذّر تحميل ${url} — عرض بديل.`);
+      return makeFallbackTexture(fallbackType, label);
+    })();
+    this.textureCache.set(url, promise);
+    return promise;
   }
 }
