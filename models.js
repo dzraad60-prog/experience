@@ -354,7 +354,7 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x1a1f28, pose = 
   root.renderOrder = 15;
   const mat = new THREE.MeshStandardMaterial({
     color, emissive, emissiveIntensity: 0.42, roughness: 0.62, metalness: 0.08,
-    transparent: true, opacity: 0.95, fog: false, // NEVER obscured by fog!
+    transparent: true, opacity: 0.95, fog: false,
   });
   const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.18, 0.42, 8, 16), mat); torso.position.y = 1.12;
   const headPivot = new THREE.Group(); headPivot.position.y = 1.54;
@@ -395,7 +395,7 @@ function buildCharacterFallback({ color = 0xd6cfc7, emissive = 0x1a1f28, pose = 
 }
 
 // ---------------------------------------------------------------------------
-// Asset Manager (fast parallel preloading, fog-free .vsplat, texture cache)
+// Asset Manager (pre-decodes spring.spz & mosque.spz ahead of time!)
 // ---------------------------------------------------------------------------
 export class AssetManager {
   constructor({ onLog = console.warn } = {}) {
@@ -406,6 +406,7 @@ export class AssetManager {
     this.skeletonJointCount = 0;
     this.skeletonPromise = null;
     this.byteCache = new Map();
+    this.splatCache = new Map(); // Stores pre-decoded SplatMesh wrapper promises!
     this.textureCache = new Map();
     this.manifestCache = null;
     this.warned = new Set();
@@ -439,8 +440,6 @@ export class AssetManager {
     return p;
   }
 
-  evictBytes(url) { this.byteCache.delete(url); }
-
   loadDefaultSkeleton() {
     if (this.skeletonPromise) return this.skeletonPromise;
     this.skeletonPromise = (async () => {
@@ -463,26 +462,78 @@ export class AssetManager {
   }
 
   /**
-   * Non-blocking background preload of ALL lightweight & medium assets so
-   * scene switches happen instantaneously with zero waiting curtain!
+   * Pre-fetches AND pre-decodes a SplatMesh in the background so it displays instantly on entry!
    */
-  preloadAll() {
+  warmSplat(url, rotationX = 0, lod = true) {
+    if (this.splatCache.has(url)) return this.splatCache.get(url);
+    const p = (async () => {
+      try {
+        const bytes = await this.fetchBytes(url);
+        const splat = new SplatMesh({ fileBytes: bytes.slice(0), fileName: url.split('/').pop(), lod });
+        await splat.initialized;
+        splat.frustumCulled = false;
+        splat.rotation.x = rotationX;
+        splat.renderOrder = -10;
+        splat.traverse?.(n => {
+          n.renderOrder = -10;
+          const mats = Array.isArray(n.material) ? n.material : (n.material ? [n.material] : []);
+          for (const m of mats) m.depthWrite = false;
+        });
+        splat.updateMatrixWorld(true);
+        return {
+          object: splat,
+          isFallback: false,
+          setOpacity(a) {
+            const v = THREE.MathUtils.clamp(a, 0, 1);
+            splat.opacity = v;
+            splat.visible = v > 0.01;
+          },
+          flip() {
+            splat.rotation.x = Math.abs(splat.rotation.x) > 1.0 ? 0 : Math.PI;
+            splat.updateMatrixWorld(true);
+            return splat.rotation.x;
+          },
+          setRotationX(rad) {
+            splat.rotation.x = rad;
+            splat.updateMatrixWorld(true);
+          },
+          dispose() { /* kept warm in cache; call evictSplat() only if low VRAM */ },
+        };
+      } catch (err) {
+        this.splatCache.delete(url);
+        this.warnOnce(url, `لم يُعثر على ${url} (${err.message})`);
+        return null;
+      }
+    })();
+    this.splatCache.set(url, p);
+    return p;
+  }
+
+  /**
+   * Non-blocking preload of all assets (storm.spz completely removed!).
+   * Immediately starts pre-decoding spring.spz and mosque.spz in the background.
+   */
+  preloadAll(spzRotations = { spring: 0, mosque: 0 }) {
     const all = [
+      './audio/motivation.mp3',
       './models/skeleton.glb',
       './models/myfriend.fbx',
       './models/mom.fbx',
       './models/dad.fbx',
       './models/drug.glb',
       './models/quran.glb',
-      './models/storm.spz',
-      './models/spring.spz',
-      './models/mosque.spz',
       './models/myfriend.vsplat',
       './models/mom.vsplat',
       './models/dad.vsplat',
       './pictures/manifest.json',
     ];
     for (const u of all) this.fetchBytes(u).catch(() => {});
+
+    // Start decoding spring.spz right away so Scene 2 opens instantaneously!
+    this.warmSplat('./models/spring.spz', spzRotations.spring ?? 0, true);
+    // Queue mosque.spz shortly after so spring.spz gets full priority first
+    setTimeout(() => this.warmSplat('./models/mosque.spz', spzRotations.mosque ?? 0, true), 1500);
+
     this.loadPictureManifest().then(m => {
       for (const f of m.frames) this.loadTextureSafe(f, 'frame');
       this.loadTextureSafe(m.family, 'family');
@@ -490,51 +541,10 @@ export class AssetManager {
     }).catch(() => {});
   }
 
-  async preloadScene(sceneId) {
-    const urls = {
-      1: ['./models/storm.spz', './models/myfriend.vsplat', './models/myfriend.fbx', './models/drug.glb'],
-      2: ['./models/spring.spz'],
-      3: ['./pictures/manifest.json'],
-      4: ['./models/mom.vsplat', './models/mom.fbx', './models/dad.vsplat', './models/dad.fbx'],
-      5: ['./models/mosque.spz', './models/myfriend.vsplat', './models/quran.glb'],
-    }[sceneId] || [];
-    for (const u of urls) this.fetchBytes(u).catch(() => {});
+  loadSplat(url, { rotationX = 0, lod = true } = {}) {
+    return this.warmSplat(url, rotationX, lod);
   }
 
-  async loadSplat(url, { rotationX = 0, lod = true } = {}) {
-    try {
-      const bytes = await this.fetchBytes(url);
-      const splat = new SplatMesh({ fileBytes: bytes.slice(0), fileName: url.split('/').pop(), lod });
-      await splat.initialized;
-      splat.frustumCulled = false;
-      splat.rotation.x = rotationX;
-      splat.renderOrder = -10;
-      splat.traverse?.(n => {
-        n.renderOrder = -10;
-        const mats = Array.isArray(n.material) ? n.material : (n.material ? [n.material] : []);
-        for (const m of mats) m.depthWrite = false;
-      });
-      splat.updateMatrixWorld(true);
-      return {
-        object: splat, isFallback: false,
-        setOpacity(a) { splat.opacity = THREE.MathUtils.clamp(a, 0, 1); },
-        flip() {
-          splat.rotation.x = Math.abs(splat.rotation.x) > 1.0 ? 0 : Math.PI;
-          splat.updateMatrixWorld(true);
-          return splat.rotation.x;
-        },
-        setRotationX(rad) { splat.rotation.x = rad; splat.updateMatrixWorld(true); },
-        dispose() { try { splat.dispose?.(); } catch {} },
-      };
-    } catch (err) {
-      this.warnOnce(url, `لم يُعثر على ${url} (${err.message})`);
-      return null;
-    }
-  }
-
-  /**
-   * Loads .vsplat character GUARANTEED immune to scene fog & background .spz occlusion!
-   */
   async loadVSplatCharacter({ modelUrl, animUrl, fallbackPose = 'standing', fallbackColor = 0xd6cfc7, fallbackEmissive = 0x1a1f28 }) {
     try {
       const modelBytes = await this.fetchBytes(modelUrl);
@@ -547,9 +557,9 @@ export class AssetManager {
         n.renderOrder = 15;
         const mats = Array.isArray(n.material) ? n.material : (n.material ? [n.material] : []);
         for (const m of mats) {
-          m.fog = false;         // NEVER hidden or washed out by storm fog!
+          m.fog = false;
           m.depthWrite = false;
-          m.depthTest = false;   // NEVER swallowed by background .spz noise!
+          m.depthTest = false;
         }
       });
 
@@ -661,10 +671,6 @@ export class AssetManager {
     return this.manifestCache;
   }
 
-  /**
-   * Cached texture loader with automatic extension probing (.png/.jpg/.jpeg/.webp).
-   * Shared cached textures are NOT disposed by individual scenes so revisits are instant!
-   */
   async loadTextureSafe(url, fallbackType = 'frame', label = '') {
     if (this.textureCache.has(url)) return this.textureCache.get(url);
     const loader = new THREE.TextureLoader();
@@ -690,3 +696,4 @@ export class AssetManager {
     return promise;
   }
 }
+// END OF models.js

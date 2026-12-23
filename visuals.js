@@ -1,14 +1,12 @@
 import * as THREE from 'three';
 
 function makeSoftDotTexture(size = 64) {
-  const c = document.createElement('canvas');
-  c.width = size; c.height = size;
-  const ctx = c.getContext('2d');
-  const h = size * 0.5;
+  const c = document.createElement('canvas'); c.width = size; c.height = size;
+  const ctx = c.getContext('2d'), h = size * 0.5;
   const g = ctx.createRadialGradient(h, h, 0, h, h, h);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.32, 'rgba(255,255,255,0.82)');
-  g.addColorStop(0.68, 'rgba(255,255,255,0.18)');
+  g.addColorStop(0.26, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.62, 'rgba(255,255,255,0.18)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
@@ -16,28 +14,204 @@ function makeSoftDotTexture(size = 64) {
 }
 
 // ---------------------------------------------------------------------------
-// SCENE 1: Wet Asphalt Floor (puddles + live raindrop ripples) + Rain
+// SCENE 1: Handcrafted Cinematic Storm (Replaces storm.spz completely!)
+// Volumetric FBM thundercloud sky dome + wet streetlamp courtyard + silhouette skyline
+// ---------------------------------------------------------------------------
+export class StormEnvironment {
+  constructor() {
+    this.group = new THREE.Group();
+    this.group.renderOrder = -12;
+
+    // 1. Swirling turbulent FBM thundercloud dome lit internally by sheet lightning
+    this.skyGeo = new THREE.SphereGeometry(42, 32, 20);
+    this.skyMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uFlash: { value: 0 },
+        uFlashDir: { value: new THREE.Vector3(-0.35, 0.45, -0.82) },
+      },
+      vertexShader: `
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uFlash;
+        uniform vec3 uFlashDir;
+        varying vec3 vDir;
+
+        float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float noise(vec2 p) {
+          vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+        float fbm(vec2 p) {
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 4; i++) { v += a * noise(p); p *= 2.04; a *= 0.5; }
+          return v;
+        }
+
+        void main() {
+          vec3 d = normalize(vDir);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec2 uv = d.xz / (h + 0.16);
+          float c1 = fbm(uv * 1.15 + vec2(uTime * 0.045, uTime * 0.022));
+          float c2 = fbm(uv * 2.4 - vec2(uTime * 0.06, -uTime * 0.03));
+          float cloud = smoothstep(0.28, 0.82, c1 * 0.72 + c2 * 0.38);
+
+          vec3 abyss = vec3(0.012, 0.02, 0.036);
+          vec3 slate = vec3(0.045, 0.072, 0.115);
+          vec3 horizon = vec3(0.08, 0.11, 0.15);
+          vec3 col = mix(horizon, mix(abyss, slate, cloud), smoothstep(0.0, 0.38, h));
+
+          // Moonlight glow breaking faintly behind storm clouds
+          float moon = pow(max(dot(d, normalize(vec3(-0.32, 0.34, -0.88))), 0.0), 12.0);
+          col += vec3(0.28, 0.42, 0.62) * moon * (1.0 - cloud * 0.55);
+
+          // Internal cloud-belly sheet lightning illumination
+          float fSpot = pow(max(dot(d, normalize(uFlashDir)), 0.0), 3.0);
+          col += vec3(0.75, 0.88, 1.0) * uFlash * (0.28 + fSpot * 1.5) * (0.5 + cloud * 0.8);
+
+          // Subtle warm distant city horizon haze on opposite side
+          float cityGlow = pow(max(dot(d, normalize(vec3(0.45, 0.06, -0.89))), 0.0), 6.0) * (1.0 - smoothstep(0.0, 0.28, h));
+          col += vec3(0.22, 0.13, 0.06) * cityGlow * 0.65;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      side: THREE.BackSide, depthWrite: false,
+    });
+    this.sky = new THREE.Mesh(this.skyGeo, this.skyMat);
+    this.sky.renderOrder = -15;
+    this.group.add(this.sky);
+
+    // 2. Grounded weathered streetlamp casting dramatic warm sodium pool + volumetric cone
+    const lampGroup = new THREE.Group();
+    lampGroup.position.set(2.35, 0, -3.45);
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e2228, metalness: 0.85, roughness: 0.44 });
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 0.32, 10), poleMat); base.position.y = 0.16;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 4.35, 10), poleMat); shaft.position.y = 2.18;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 1.25, 8), poleMat);
+    arm.rotation.z = Math.PI / 2 - 0.12; arm.position.set(-0.58, 4.3, 0);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.2), poleMat); hood.position.set(-1.12, 4.38, 0);
+    this.bulbMat = new THREE.MeshBasicMaterial({ color: 0xffc878 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), this.bulbMat); bulb.position.set(-1.12, 4.29, 0);
+
+    // Real soft additive bulb halo (single-pass cinematic bloom substitute for Quest!)
+    this.haloTex = makeSoftDotTexture(128);
+    this.haloMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0xffae52, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending });
+    const halo = new THREE.Sprite(this.haloMat); halo.scale.set(2.6, 2.6, 1); halo.position.set(-1.12, 4.26, 0);
+
+    // Volumetric sodium foggy light cone streaming down through the rain
+    const coneGeo = new THREE.ConeGeometry(2.35, 4.5, 24, 1, true);
+    this.coneMat = new THREE.ShaderMaterial({
+      uniforms: { uOpacity: { value: 0.16 }, uTime: { value: 0 }, uColor: { value: new THREE.Color(0xffb562) } },
+      vertexShader: `
+        varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormal = normalize(normalMatrix * normal);
+          vView = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity; uniform float uTime; uniform vec3 uColor;
+        varying vec2 vUv; varying vec3 vNormal; varying vec3 vView;
+        void main() {
+          float edge = pow(abs(dot(vNormal, vView)), 1.6);
+          float vert = smoothstep(0.0, 0.25, vUv.y) * smoothstep(1.0, 0.1, 1.0 - vUv.y);
+          float shimmer = 0.85 + 0.15 * sin(vUv.y * 18.0 - uTime * 3.2);
+          gl_FragColor = vec4(uColor, edge * vert * uOpacity * shimmer);
+        }
+      `,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    const cone = new THREE.Mesh(coneGeo, this.coneMat);
+    cone.position.set(-1.12, 2.08, 0);
+
+    this.lampLight = new THREE.PointLight(0xffb058, 7.5, 11, 1.5);
+    this.lampLight.position.set(-1.12, 4.15, 0);
+
+    lampGroup.add(base, shaft, arm, hood, bulb, halo, cone, this.lampLight);
+    this.group.add(lampGroup);
+
+    // 3. Distant dark architectural silhouettes framing the hero against lightning flashes
+    const silMat = new THREE.MeshBasicMaterial({ color: 0x060a10 });
+    this.silGeo = new THREE.BoxGeometry(1, 1, 1);
+    const buildings = [
+      { x: -11, w: 4.5, h: 9.5, z: -16 },
+      { x: -6.2, w: 3.6, h: 6.8, z: -18 },
+      { x: 6.5, w: 4.2, h: 8.2, z: -17 },
+      { x: 11.4, w: 5.0, h: 11.0, z: -15 },
+      { x: 0.4, w: 6.5, h: 3.4, z: -20 },
+    ];
+    for (const b of buildings) {
+      const m = new THREE.Mesh(this.silGeo, silMat);
+      m.position.set(b.x, b.h * 0.5, b.z);
+      m.scale.set(b.w, b.h, 2.0);
+      this.group.add(m);
+    }
+
+    this._geos = [this.skyGeo, base.geometry, shaft.geometry, arm.geometry, hood.geometry, bulb.geometry, coneGeo, this.silGeo];
+    this._mats = [this.skyMat, poleMat, this.bulbMat, this.haloMat, this.coneMat, silMat];
+  }
+
+  setFlash(amount, dir = null) {
+    this.skyMat.uniforms.uFlash.value = amount;
+    if (dir) this.skyMat.uniforms.uFlashDir.value.copy(dir);
+  }
+
+  setIntensity(a) {
+    const v = THREE.MathUtils.clamp(a, 0, 1);
+    this.coneMat.uniforms.uOpacity.value = 0.16 * v;
+    this.haloMat.opacity = 0.85 * v;
+    this.lampLight.intensity = 7.5 * v;
+    this.group.visible = v > 0.01;
+  }
+
+  update(time) {
+    this.skyMat.uniforms.uTime.value = time;
+    this.coneMat.uniforms.uTime.value = time;
+    const flicker = 0.92 + 0.08 * Math.sin(time * 27.0) * Math.sin(time * 8.3);
+    this.lampLight.intensity = 7.5 * flicker;
+    this.haloMat.opacity = 0.82 * flicker;
+  }
+
+  dispose() {
+    this._geos.forEach(g => g.dispose());
+    this._mats.forEach(m => m.dispose());
+    this.haloTex.dispose();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SCENE 1: Wet Asphalt Floor (puddles + live raindrop ripples) + Rain Streaks
 // ---------------------------------------------------------------------------
 export class RainSystem {
-  constructor({ count = 1050, radius = 11.5, height = 9.5 } = {}) {
+  constructor({ count = 1150, radius = 11.5, height = 9.5 } = {}) {
     this.group = new THREE.Group(); this.group.renderOrder = 18;
     this.count = count; this.radius = radius; this.height = height;
     this.frozen = false; this.intensity = 1;
-    this.wind = new THREE.Vector3(4.6, 0, 1.5);
+    this.wind = new THREE.Vector3(4.8, 0, 1.5);
 
-    this.floorGeo = new THREE.CircleGeometry(24, 64); this.floorGeo.rotateX(-Math.PI / 2);
+    this.floorGeo = new THREE.CircleGeometry(26, 64); this.floorGeo.rotateX(-Math.PI / 2);
     this.floorMat = new THREE.ShaderMaterial({
       uniforms: {
-        uTime: { value: 0 }, uOpacity: { value: 0.96 }, uFlash: { value: 0 },
-        uSkyColor: { value: new THREE.Color(0x21364f) }, uFogColor: { value: new THREE.Color(0x09111c) },
+        uTime: { value: 0 }, uOpacity: { value: 0.98 }, uFlash: { value: 0 },
+        uSkyColor: { value: new THREE.Color(0x1f3550) }, uFogColor: { value: new THREE.Color(0x060b14) },
       },
       vertexShader: `
         varying vec3 vWorldPos;
-        void main() {
-          vec4 wp = modelMatrix * vec4(position, 1.0);
-          vWorldPos = wp.xyz;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }
+        void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }
       `,
       fragmentShader: `
         uniform float uTime; uniform float uOpacity; uniform float uFlash;
@@ -53,27 +227,31 @@ export class RainSystem {
           float rnd = hash21(id + timeOffset);
           vec2 center = (vec2(rnd, fract(rnd * 37.3)) - 0.5) * 0.55;
           float t = fract(uTime * speed + rnd * 6.283), d = length(gv - center);
-          float ring = sin((d - t * 0.44) * 58.0) * exp(-abs(d - t * 0.44) * 26.0);
+          float ring = sin((d - t * 0.44) * 60.0) * exp(-abs(d - t * 0.44) * 26.0);
           float fade = smoothstep(0.0, 0.08, t) * smoothstep(0.95, 0.25, t);
-          return normalize(gv - center + 0.0001) * ring * fade * 0.52;
+          return normalize(gv - center + 0.0001) * ring * fade * 0.58;
         }
         void main() {
           vec2 wp = vWorldPos.xz; float dist = length(cameraPosition - vWorldPos);
-          float grain = fbm(wp * 4.5) * 0.6 + noise(wp * 26.0) * 0.4;
-          float puddle = smoothstep(0.40, 0.56, fbm(wp * 0.36 + 2.4));
-          vec2 rip = rippleNormal(wp, 1.4, 1.15, 1.0) + rippleNormal(wp, 2.3, 1.42, 11.7) + rippleNormal(wp, 3.3, 0.96, 27.3);
-          vec3 N = normalize(vec3(rip.x * mix(0.24, 1.25, puddle) + (grain - 0.5) * (1.0 - puddle) * 0.16, 1.0, rip.y * mix(0.24, 1.25, puddle) + (noise(wp * 19.0 + 5.1) - 0.5) * (1.0 - puddle) * 0.16));
+          float grain = fbm(wp * 4.5) * 0.6 + noise(wp * 28.0) * 0.4;
+          float puddle = smoothstep(0.38, 0.55, fbm(wp * 0.35 + 2.4));
+          vec2 rip = rippleNormal(wp, 1.45, 1.2, 1.0) + rippleNormal(wp, 2.35, 1.45, 11.7) + rippleNormal(wp, 3.4, 0.98, 27.3);
+          vec3 N = normalize(vec3(rip.x * mix(0.26, 1.35, puddle) + (grain - 0.5) * (1.0 - puddle) * 0.16, 1.0, rip.y * mix(0.26, 1.35, puddle) + (noise(wp * 20.0 + 5.1) - 0.5) * (1.0 - puddle) * 0.16));
           vec3 V = normalize(cameraPosition - vWorldPos);
-          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.4);
-          vec3 asphalt = mix(vec3(0.044, 0.05, 0.06), vec3(0.014, 0.02, 0.028), puddle) * (0.8 + grain * 0.4);
+          float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.2);
+          vec3 asphalt = mix(vec3(0.036, 0.042, 0.05), vec3(0.012, 0.016, 0.022), puddle) * (0.8 + grain * 0.45);
           vec3 R = reflect(-V, N);
-          vec3 refl = mix(uFogColor * 0.7, uSkyColor * (1.25 + uFlash * 4.8), smoothstep(-0.06, 0.55, R.y));
-          float shin = mix(24.0, 210.0, puddle);
-          float sMoon = pow(max(dot(R, normalize(vec3(-0.32, 0.38, -0.86))), 0.0), shin) * (0.5 + uFlash * 3.6);
-          float sLamp = pow(max(dot(R, normalize(vec3(0.42, 0.18, -0.88))), 0.0), mix(18.0, 120.0, puddle)) * 0.45;
-          vec3 col = asphalt + refl * fresnel * mix(0.3, 0.95, puddle) + vec3(0.72, 0.85, 1.0) * sMoon * (0.35 + puddle * 0.65) + vec3(1.0, 0.72, 0.42) * sLamp * (0.3 + puddle * 0.7);
-          col = mix(col, uFogColor, smoothstep(7.5, 22.0, dist) * 0.92);
-          gl_FragColor = vec4(col, uOpacity * (1.0 - smoothstep(14.0, 23.0, length(wp))));
+          vec3 refl = mix(uFogColor * 0.65, uSkyColor * (1.35 + uFlash * 5.2), smoothstep(-0.06, 0.55, R.y));
+          // Rich warm sodium-vapor puddle reflection around the streetlamp at (1.23, -3.45)
+          float dLamp = length(wp - vec2(1.23, -3.45));
+          float lampPool = exp(-dLamp * dLamp * 0.085);
+          float sLamp = pow(max(dot(R, normalize(vec3(1.23 - wp.x, 4.1, -3.45 - wp.y))), 0.0), mix(24.0, 180.0, puddle));
+          float sMoon = pow(max(dot(R, normalize(vec3(-0.32, 0.36, -0.88))), 0.0), mix(22.0, 220.0, puddle)) * (0.55 + uFlash * 3.8);
+          vec3 col = asphalt + refl * fresnel * mix(0.32, 0.96, puddle)
+                   + vec3(1.0, 0.68, 0.34) * (lampPool * 0.18 + sLamp * (0.45 + puddle * 0.85))
+                   + vec3(0.72, 0.86, 1.0) * sMoon * (0.35 + puddle * 0.65);
+          col = mix(col, uFogColor, smoothstep(8.5, 24.0, dist) * 0.92);
+          gl_FragColor = vec4(col, uOpacity * (1.0 - smoothstep(15.0, 25.0, length(wp))));
         }
       `,
       transparent: true, depthWrite: true,
@@ -82,27 +260,27 @@ export class RainSystem {
 
     const sc = document.createElement('canvas'); sc.width = 16; sc.height = 128;
     const sctx = sc.getContext('2d'), sg = sctx.createLinearGradient(0, 0, 0, 128);
-    sg.addColorStop(0, 'rgba(205,228,255,0)'); sg.addColorStop(0.65, 'rgba(205,228,255,0.48)');
-    sg.addColorStop(0.92, 'rgba(245,250,255,0.96)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
+    sg.addColorStop(0, 'rgba(210,232,255,0)'); sg.addColorStop(0.65, 'rgba(210,232,255,0.48)');
+    sg.addColorStop(0.92, 'rgba(248,252,255,0.98)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
     sctx.fillStyle = sg; sctx.fillRect(4, 0, 8, 128);
     this.streakTex = new THREE.CanvasTexture(sc);
 
-    this.dropGeo = new THREE.PlaneGeometry(0.011, 0.72);
-    this.dropMat = new THREE.MeshBasicMaterial({ map: this.streakTex, color: 0xd8ebff, transparent: true, opacity: 0.58, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+    this.dropGeo = new THREE.PlaneGeometry(0.011, 0.78);
+    this.dropMat = new THREE.MeshBasicMaterial({ map: this.streakTex, color: 0xdceeff, transparent: true, opacity: 0.56, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     this.drops = new THREE.InstancedMesh(this.dropGeo, this.dropMat, count); this.drops.frustumCulled = false; this.drops.renderOrder = 24;
 
     this.dropPos = new Float32Array(count * 3); this.dropSpeed = new Float32Array(count); this.dropScale = new Float32Array(count);
     for (let i = 0; i < count; i++) {
-      const r = Math.pow(Math.random(), 0.75) * radius, a = Math.random() * Math.PI * 2;
-      this.dropPos[i * 3] = Math.cos(a) * r; this.dropPos[i * 3 + 1] = Math.random() * height; this.dropPos[i * 3 + 2] = Math.sin(a) * r - 1.0;
-      this.dropSpeed[i] = 12.0 + Math.random() * 7.5; this.dropScale[i] = 0.65 + Math.random() * 1.2;
+      const r = Math.pow(Math.random(), 0.76) * radius, a = Math.random() * Math.PI * 2;
+      this.dropPos[i * 3] = Math.cos(a) * r; this.dropPos[i * 3 + 1] = Math.random() * height; this.dropPos[i * 3 + 2] = Math.sin(a) * r - 1.2;
+      this.dropSpeed[i] = 12.2 + Math.random() * 7.8; this.dropScale[i] = 0.65 + Math.random() * 1.25;
     }
 
     this.mistCount = 130; this.mistPos = new Float32Array(this.mistCount * 3); this.mistVel = new Float32Array(this.mistCount * 3);
     for (let i = 0; i < this.mistCount; i++) this._resetMist(i);
     this.mistGeo = new THREE.BufferGeometry(); this.mistGeo.setAttribute('position', new THREE.BufferAttribute(this.mistPos, 3));
     this.mistTex = makeSoftDotTexture(64);
-    this.mistMat = new THREE.PointsMaterial({ map: this.mistTex, color: 0x9cb8d4, size: 0.38, transparent: true, opacity: 0.11, depthWrite: false });
+    this.mistMat = new THREE.PointsMaterial({ map: this.mistTex, color: 0x9cb8d4, size: 0.42, transparent: true, opacity: 0.1, depthWrite: false });
     this.mist = new THREE.Points(this.mistGeo, this.mistMat); this.mist.frustumCulled = false; this.mist.renderOrder = 19;
 
     this.group.add(this.floor, this.drops, this.mist);
@@ -110,21 +288,21 @@ export class RainSystem {
     this._velDir = new THREE.Vector3(); this._q = new THREE.Quaternion(); this._qFace = new THREE.Quaternion();
   }
   _resetMist(i) {
-    this.mistPos[i * 3] = (Math.random() - 0.5) * 14; this.mistPos[i * 3 + 1] = 0.06 + Math.random() * 0.35; this.mistPos[i * 3 + 2] = -2.2 - Math.random() * 10;
-    this.mistVel[i * 3] = 1.9 + Math.random() * 2.4; this.mistVel[i * 3 + 1] = 0.06 + Math.random() * 0.22; this.mistVel[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
+    this.mistPos[i * 3] = (Math.random() - 0.5) * 14; this.mistPos[i * 3 + 1] = 0.06 + Math.random() * 0.35; this.mistPos[i * 3 + 2] = -2.4 - Math.random() * 10;
+    this.mistVel[i * 3] = 2.0 + Math.random() * 2.5; this.mistVel[i * 3 + 1] = 0.06 + Math.random() * 0.22; this.mistVel[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
   }
-  setFlash(amount) { this.floorMat.uniforms.uFlash.value = amount; this.dropMat.opacity = (0.54 + amount * 0.42) * this.intensity; }
+  setFlash(amount) { this.floorMat.uniforms.uFlash.value = amount; this.dropMat.opacity = (0.52 + amount * 0.44) * this.intensity; }
   setIntensity(a) {
     this.intensity = THREE.MathUtils.clamp(a, 0, 1);
-    this.floorMat.uniforms.uOpacity.value = 0.96 * this.intensity;
-    this.dropMat.opacity = 0.56 * this.intensity; this.mistMat.opacity = 0.11 * this.intensity;
+    this.floorMat.uniforms.uOpacity.value = 0.98 * this.intensity;
+    this.dropMat.opacity = 0.54 * this.intensity; this.mistMat.opacity = 0.1 * this.intensity;
     this.group.visible = this.intensity > 0.01;
   }
   update(dt, time, headPos = null) {
     if (!this.group.visible) return;
     const safeDt = Math.min(dt, 0.04);
     if (!this.frozen) this.floorMat.uniforms.uTime.value = time;
-    const gust = 0.8 + 0.52 * Math.sin(time * 0.95) + 0.3 * Math.sin(time * 2.4);
+    const gust = 0.8 + 0.54 * Math.sin(time * 0.95) + 0.3 * Math.sin(time * 2.4);
     const wx = this.wind.x * gust, wz = this.wind.z * gust;
     this._velDir.set(-wx, 13.5, -wz).normalize(); this._q.setFromUnitVectors(this._up, this._velDir);
     for (let i = 0; i < this.count; i++) {
@@ -133,20 +311,20 @@ export class RainSystem {
         this.dropPos[i3] += wx * safeDt; this.dropPos[i3 + 1] -= this.dropSpeed[i] * safeDt; this.dropPos[i3 + 2] += wz * safeDt;
         if (this.dropPos[i3 + 1] < 0.02) {
           this.dropPos[i3 + 1] = this.height + Math.random() * 2.2; this.dropPos[i3] -= wx * 0.65;
-          if (Math.abs(this.dropPos[i3]) > this.radius) { this.dropPos[i3] = (Math.random() - 0.5) * this.radius * 2; this.dropPos[i3 + 2] = (Math.random() - 0.5) * this.radius * 2 - 1.0; }
+          if (Math.abs(this.dropPos[i3]) > this.radius) { this.dropPos[i3] = (Math.random() - 0.5) * this.radius * 2; this.dropPos[i3 + 2] = (Math.random() - 0.5) * this.radius * 2 - 1.2; }
         }
       }
       this._dummy.position.set(this.dropPos[i3], this.dropPos[i3 + 1], this.dropPos[i3 + 2]);
       this._dummy.quaternion.copy(this._q);
       if (headPos) { this._qFace.setFromAxisAngle(this._up, Math.atan2(headPos.x - this.dropPos[i3], headPos.z - this.dropPos[i3 + 2])); this._dummy.quaternion.multiply(this._qFace); }
-      const s = this.dropScale[i]; this._dummy.scale.set(0.85, this.frozen ? s * 0.56 : s * 1.18, 1);
+      const s = this.dropScale[i]; this._dummy.scale.set(0.85, this.frozen ? s * 0.5 : s * 1.2, 1);
       this._dummy.updateMatrix(); this.drops.setMatrixAt(i, this._dummy.matrix);
     }
     this.drops.instanceMatrix.needsUpdate = true;
     if (!this.frozen) {
       for (let i = 0; i < this.mistCount; i++) {
         const i3 = i * 3;
-        this.mistPos[i3] += (this.mistVel[i3] + wx * 0.35) * safeDt; this.mistPos[i3 + 1] += this.mistVel[i * 3 + 1] * safeDt; this.mistPos[i3 + 2] += (this.mistVel[i * 3 + 2] + wz * 0.25) * safeDt;
+        this.mistPos[i3] += (this.mistVel[i3] + wx * 0.35) * safeDt; this.mistPos[i3 + 1] += this.mistVel[i3 + 1] * safeDt; this.mistPos[i3 + 2] += (this.mistVel[i3 + 2] + wz * 0.25) * safeDt;
         if (this.mistPos[i3] > 9 || this.mistPos[i3 + 1] > 0.95) this._resetMist(i);
       }
       this.mistGeo.attributes.position.needsUpdate = true;
@@ -165,10 +343,12 @@ export class LightningSystem {
     this.light = new THREE.DirectionalLight(0xd4e8ff, 0); this.light.position.set(-9, 18, -20); this.group.add(this.light);
     this.boltGroup = new THREE.Group();
     this.boltMat = new THREE.MeshBasicMaterial({ color: 0xf6faff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-    this.cloudGlowMat = new THREE.MeshBasicMaterial({ map: makeSoftDotTexture(128), color: 0x99ccff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-    this.cloudGlow = new THREE.Mesh(new THREE.PlaneGeometry(32, 16), this.cloudGlowMat); this.cloudGlow.position.set(0, 11.5, -24);
+    this.haloTex = makeSoftDotTexture(128);
+    this.cloudGlowMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0x99ccff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.cloudGlow = new THREE.Sprite(this.cloudGlowMat); this.cloudGlow.scale.set(28, 16, 1); this.cloudGlow.position.set(0, 12, -23);
     this.group.add(this.boltGroup, this.cloudGlow);
-    this.active = false; this.flashStrength = 0; this.cooldown = 1.6; this.thunderTimer = -1; this.minInterval = 3.8;
+    this.active = false; this.flashStrength = 0; this.cooldown = 1.4; this.thunderTimer = -1; this.minInterval = 3.8;
+    this._dir = new THREE.Vector3(-0.35, 0.45, -0.82);
     this._rebuildBolt();
   }
   _rebuildBolt() {
@@ -179,11 +359,11 @@ export class LightningSystem {
       mesh.position.copy(a).lerp(b, 0.5); mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
       this.boltGroup.add(mesh);
     };
-    const cur = new THREE.Vector3(0, 19, 0);
+    const cur = new THREE.Vector3(0, 20, 0);
     for (let i = 0; i < 10; i++) {
-      const next = cur.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3.1, -1.9 - Math.random() * 0.5, 0));
-      addSeg(cur, next, 0.16 - i * 0.01);
-      if (i >= 1 && i <= 7 && Math.random() < 0.7) {
+      const next = cur.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3.2, -1.9 - Math.random() * 0.5, 0));
+      addSeg(cur, next, 0.17 - i * 0.01);
+      if (i >= 1 && i <= 7 && Math.random() < 0.72) {
         let bc = next.clone(); const side = Math.random() < 0.5 ? -1 : 1;
         for (let b = 0; b < 4; b++) {
           const bn = bc.clone().add(new THREE.Vector3(side * (0.85 + Math.random() * 1.15), -1.2 - Math.random() * 0.4, 0));
@@ -195,30 +375,34 @@ export class LightningSystem {
   }
   trigger() {
     this._rebuildBolt();
-    const x = (Math.random() - 0.5) * 16, z = -19 - Math.random() * 7;
-    this.boltGroup.position.set(x, 0, z); this.cloudGlow.position.set(x, 11.5, z - 0.8);
-    this.flashStrength = 1.0; this.cooldown = this.minInterval + Math.random() * 3.4; this.thunderTimer = 0.45 + Math.random() * 0.75;
+    const x = (Math.random() - 0.5) * 16, z = -19 - Math.random() * 6;
+    this.boltGroup.position.set(x, 0, z); this.cloudGlow.position.set(x, 12.5, z - 1.0);
+    this._dir.set(x, 12.5, z).normalize();
+    this.flashStrength = 1.0; this.cooldown = this.minInterval + Math.random() * 3.2; this.thunderTimer = 0.4 + Math.random() * 0.7;
   }
   update(dt) {
     if (this.thunderTimer > 0) { this.thunderTimer -= dt; if (this.thunderTimer <= 0) { this.thunderTimer = -1; this.onThunder?.(); } }
     if (this.active) { this.cooldown -= dt; if (this.cooldown <= 0) this.trigger(); }
     if (this.flashStrength > 0.005) {
-      this.flashStrength = Math.max(0, this.flashStrength - dt * 1.75);
-      this.light.intensity = this.flashStrength * 4.8; this.boltMat.opacity = Math.min(1, this.flashStrength * 1.5);
-      this.cloudGlowMat.opacity = this.flashStrength * 0.85; this.boltGroup.visible = true; this.cloudGlow.visible = true;
-      this.onFlash?.(this.flashStrength);
-    } else { this.light.intensity = 0; this.boltGroup.visible = false; this.cloudGlow.visible = false; this.onFlash?.(0); }
+      this.flashStrength = Math.max(0, this.flashStrength - dt * 1.7);
+      this.light.intensity = this.flashStrength * 5.2; this.boltMat.opacity = Math.min(1, this.flashStrength * 1.5);
+      this.cloudGlowMat.opacity = this.flashStrength * 0.92; this.boltGroup.visible = true; this.cloudGlow.visible = true;
+      this.onFlash?.(this.flashStrength, this._dir);
+    } else { this.light.intensity = 0; this.boltGroup.visible = false; this.cloudGlow.visible = false; this.onFlash?.(0, this._dir); }
   }
-  dispose() { this.boltGroup.children.forEach(c => c.geometry?.dispose?.()); this.boltMat.dispose(); this.cloudGlow.geometry.dispose(); this.cloudGlowMat.map?.dispose?.(); this.cloudGlowMat.dispose(); }
+  dispose() { this.boltGroup.children.forEach(c => c.geometry?.dispose?.()); this.boltMat.dispose(); this.cloudGlowMat.dispose(); this.haloTex.dispose(); }
 }
 
+// ---------------------------------------------------------------------------
+// Dramatic Cinematic GLSL Transitions (liquid melt drips, solar flare sweep, smoke iris)
+// ---------------------------------------------------------------------------
 export class TransitionOverlay {
   constructor() {
-    this.geo = new THREE.SphereGeometry(0.45, 28, 20);
+    this.geo = new THREE.SphereGeometry(0.45, 32, 24);
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         uProgress: { value: 0 }, uMode: { value: 0 },
-        uColorA: { value: new THREE.Color(0x05080d) }, uColorB: { value: new THREE.Color(0xffe099) }, uTime: { value: 0 },
+        uColorA: { value: new THREE.Color(0x04060a) }, uColorB: { value: new THREE.Color(0xffe099) }, uTime: { value: 0 },
       },
       vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
@@ -232,31 +416,38 @@ export class TransitionOverlay {
           float p = clamp(uProgress, 0.0, 1.0); if (p <= 0.002) discard;
           vec3 col = uColorA; float alpha = p;
           if (uMode > 1.5) {
-            float az = atan(vDir.x, vDir.z) * 4.0, y = 1.0 - (vDir.y * 0.5 + 0.5);
-            float n1 = noise(vec2(az * 2.1, y * 1.1 - uTime * 0.5)), n2 = noise(vec2(az * 6.5, y * 2.2 - uTime * 0.85)) * 0.5;
-            float front = p * 1.65 - 0.25 + (n1 * 0.55 + n2 * 0.35 + sin(az * 9.0) * 0.06) * 0.52;
-            float mask = smoothstep(front + 0.09, front - 0.06, y);
-            float rim = exp(-pow(abs(y - front) * 14.0, 2.0));
-            col = mix(mix(vec3(0.09, 0.1, 0.12), vec3(0.26, 0.22, 0.24), n1), mix(vec3(0.95, 0.48, 0.24), vec3(1.0, 0.86, 0.52), n2), rim * 0.92);
-            alpha = mask * smoothstep(0.0, 0.08, p);
+            // Viscous multi-column paint melt with glossy molten rim
+            float az = atan(vDir.x, vDir.z) * 4.5, y = 1.0 - (vDir.y * 0.5 + 0.5);
+            float n1 = noise(vec2(az * 2.2, y * 1.15 - uTime * 0.55));
+            float n2 = noise(vec2(az * 7.2, y * 2.5 - uTime * 0.9)) * 0.55;
+            float drip = n1 * 0.55 + n2 * 0.35 + sin(az * 10.0) * 0.06;
+            float front = p * 1.7 - 0.25 + drip * 0.56;
+            float mask = smoothstep(front + 0.08, front - 0.05, y);
+            float rim = exp(-pow(abs(y - front) * 16.0, 2.0));
+            vec3 cooled = mix(vec3(0.05, 0.06, 0.08), vec3(0.18, 0.14, 0.16), n1);
+            vec3 molten = mix(vec3(0.95, 0.44, 0.18), vec3(1.0, 0.88, 0.52), n2);
+            col = mix(cooled, molten, rim * 0.98);
+            alpha = mask * smoothstep(0.0, 0.06, p);
           } else if (uMode > 0.5) {
-            float sweep = exp(-pow(vDir.y * 5.2, 2.0)) * 0.55;
-            col = mix(uColorB, vec3(1.0, 0.97, 0.88), clamp(sin(p * 3.14159) + sweep, 0.0, 1.0));
-            alpha = clamp(pow(p, 0.72) + sweep * sin(p * 3.14159) * 0.6, 0.0, 1.0);
+            // Anamorphic golden solar flare sweep
+            float sweep = exp(-pow(vDir.y * 6.0, 2.0)) * 0.65;
+            col = mix(uColorB, vec3(1.0, 0.98, 0.9), clamp(sin(p * 3.14159) + sweep, 0.0, 1.0));
+            alpha = clamp(pow(p, 0.65) + sweep * sin(p * 3.14159) * 0.7, 0.0, 1.0);
           } else {
-            float n = noise(vDir.xy * 4.2 + vDir.z * 2.1 + uTime * 0.25);
-            float edge = smoothstep(p * 1.35 + 0.2, p * 1.35 - 0.25, n * 0.75 + 0.15);
-            col = mix(uColorA, uColorB, (1.0 - edge) * 0.18);
-            alpha = mix(smoothstep(0.0, 1.0, p), 1.0, edge * p);
+            // Volumetric swirling ink-smoke dissolve
+            float n = noise(vDir.xy * 4.5 + vDir.z * 2.5 + uTime * 0.35);
+            float mask = smoothstep(p * 1.4 + 0.18, p * 1.4 - 0.22, n * 0.8 + 0.1);
+            col = mix(uColorA, uColorB, (1.0 - mask) * 0.22);
+            alpha = clamp(mix(smoothstep(0.0, 1.0, p), 1.0, mask * p), 0.0, 1.0);
           }
-          gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+          gl_FragColor = vec4(col, alpha);
         }
       `,
       transparent: true, depthTest: false, depthWrite: false, side: THREE.BackSide,
     });
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.renderOrder = 999; this.mesh.frustumCulled = false; this.mesh.visible = false;
   }
-  set(mode, progress, colorA = 0x05080d, colorB = 0xffe299, time = 0) {
+  set(mode, progress, colorA = 0x04060a, colorB = 0xffe299, time = 0) {
     this.mat.uniforms.uMode.value = mode === 'melt' ? 2 : mode === 'lightwave' ? 1 : 0;
     this.mat.uniforms.uProgress.value = THREE.MathUtils.clamp(progress, 0, 1);
     this.mat.uniforms.uColorA.value.set(colorA); this.mat.uniforms.uColorB.value.set(colorB);
@@ -271,14 +462,14 @@ export class LightWave {
     this.geo = new THREE.SphereGeometry(1, 28, 20);
     this.mat = new THREE.MeshBasicMaterial({ color: 0xffe099, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     this.mesh = new THREE.Mesh(this.geo, this.mat); this.mesh.visible = false; this.mesh.renderOrder = 25;
-    this.active = false; this.progress = 0; this.duration = 1.65;
+    this.active = false; this.progress = 0; this.duration = 1.5;
   }
-  start(origin) { this.mesh.position.copy(origin); this.mesh.scale.setScalar(0.05); this.mesh.visible = true; this.mat.opacity = 0.85; this.progress = 0; this.active = true; }
+  start(origin) { this.mesh.position.copy(origin); this.mesh.scale.setScalar(0.05); this.mesh.visible = true; this.mat.opacity = 0.88; this.progress = 0; this.active = true; }
   update(dt) {
     if (!this.active) return 0;
     this.progress = Math.min(1, this.progress + dt / this.duration);
     this.mesh.scale.setScalar(0.05 + (1 - Math.pow(1 - this.progress, 3)) * 24);
-    this.mat.opacity = (1 - this.progress) * 0.78;
+    this.mat.opacity = (1 - this.progress) * 0.8;
     if (this.progress >= 1) { this.active = false; this.mesh.visible = false; }
     return this.progress;
   }
@@ -286,7 +477,7 @@ export class LightWave {
 }
 
 export class ParticleBurst {
-  constructor({ count = 280, size = 0.048, color = 0xffe29c, additive = true } = {}) {
+  constructor({ count = 320, size = 0.05, color = 0xffe29c, additive = true } = {}) {
     this.count = count; this.pos = new Float32Array(count * 3); this.vel = new Float32Array(count * 3);
     this.geo = new THREE.BufferGeometry(); this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     this.tex = makeSoftDotTexture(64);
@@ -410,11 +601,11 @@ function createConcreteWallTex() {
     ctx.fillStyle = `rgba(${v},${v + 1},${v + 2},0.18)`;
     ctx.beginPath(); ctx.arc(Math.random() * s, Math.random() * s, 8 + Math.random() * 44, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.strokeStyle = 'rgba(18,20,24,0.8)'; ctx.lineWidth = 5;
+  ctx.strokeStyle = 'rgba(18,20,24,0.82)'; ctx.lineWidth = 5;
   for (let p = 0; p <= s; p += 128) { ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, s); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(s, p); ctx.stroke(); }
   ctx.fillStyle = 'rgba(18,20,24,0.72)'; ctx.fillRect(0, s - 46, s, 46);
-  ctx.fillStyle = 'rgba(155,62,42,0.35)'; ctx.fillRect(0, s - 280, s, 10);
-  const gB = ctx.createLinearGradient(0, s - 140, 0, s); gB.addColorStop(0, 'rgba(8,10,12,0)'); gB.addColorStop(1, 'rgba(8,10,12,0.78)');
+  ctx.fillStyle = 'rgba(155,62,42,0.38)'; ctx.fillRect(0, s - 280, s, 10);
+  const gB = ctx.createLinearGradient(0, s - 140, 0, s); gB.addColorStop(0, 'rgba(8,10,12,0)'); gB.addColorStop(1, 'rgba(8,10,12,0.82)');
   ctx.fillStyle = gB; ctx.fillRect(0, s - 140, s, 140);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1.5, 1.0); tex.anisotropy = 4; return tex;
@@ -426,9 +617,9 @@ export class ShrinkingRoom {
     this.group = new THREE.Group(); this.group.renderOrder = 4;
     this.wallTex = createConcreteWallTex();
     this.wallMat = new THREE.MeshStandardMaterial({ map: this.wallTex, bumpMap: this.wallTex, bumpScale: 0.055, roughness: 0.88, metalness: 0.06, transparent: true, opacity: 0 });
-    this.beamMat = new THREE.MeshStandardMaterial({ color: 0x24282e, metalness: 0.84, roughness: 0.42, transparent: true, opacity: 0 });
-    this.floorMat = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.72, metalness: 0.14, transparent: true, opacity: 0 });
-    this.ceilMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.95, transparent: true, opacity: 0 });
+    this.beamMat = new THREE.MeshStandardMaterial({ color: 0x24282e, metalness: 0.86, roughness: 0.4, transparent: true, opacity: 0 });
+    this.floorMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.72, metalness: 0.14, transparent: true, opacity: 0 });
+    this.ceilMat = new THREE.MeshStandardMaterial({ color: 0x26292f, roughness: 0.95, transparent: true, opacity: 0 });
     const wGeo = new THREE.PlaneGeometry(1, height), beamGeo = new THREE.BoxGeometry(0.16, height, 0.18);
     this.walls = [
       { dir: new THREE.Vector3(0, 0, -1), rotY: 0 }, { dir: new THREE.Vector3(0, 0, 1), rotY: Math.PI },
@@ -446,9 +637,12 @@ export class ShrinkingRoom {
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.65, 6), this.beamMat); cord.position.y = -0.325;
     this.bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4b8, transparent: true, opacity: 0 });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 10), this.bulbMat); bulb.position.y = -0.68;
+    this.haloTex = makeSoftDotTexture(64);
+    this.bulbHaloMat = new THREE.SpriteMaterial({ map: this.haloTex, color: 0xffd088, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const bulbHalo = new THREE.Sprite(this.bulbHaloMat); bulbHalo.scale.set(1.1, 1.1, 1); bulbHalo.position.y = -0.68;
     this.lampLight = new THREE.PointLight(0xffdfb0, 0, 10, 1.35); this.lampLight.position.y = -0.74;
     this.coldRim = new THREE.PointLight(0x7ca6d8, 0, 8, 1.6); this.coldRim.position.set(0, 0.9, -1.2);
-    this.lampPivot.add(cord, bulb, this.lampLight);
+    this.lampPivot.add(cord, bulb, bulbHalo, this.lampLight);
 
     const dCount = 120; this.dustPos = new Float32Array(dCount * 3);
     for (let i = 0; i < dCount; i++) { this.dustPos[i * 3] = (Math.random() - 0.5) * 4.5; this.dustPos[i * 3 + 1] = Math.random() * height; this.dustPos[i * 3 + 2] = (Math.random() - 0.5) * 4.5; }
@@ -465,14 +659,15 @@ export class ShrinkingRoom {
     }
     this.floor.scale.set(span, span, 1); this.ceil.scale.set(span, span, 1);
     this.wallMat.opacity = op; this.beamMat.opacity = op; this.floorMat.opacity = op; this.ceilMat.opacity = op;
-    const swing = moving ? 0.24 : 0.07;
+    const swing = moving ? 0.25 : 0.08;
     this.lampPivot.rotation.z = Math.sin(time * 1.9) * swing; this.lampPivot.rotation.x = Math.cos(time * 1.3) * swing * 0.6;
-    const flicker = 0.85 + 0.15 * Math.sin(time * 24.0) * Math.sin(time * 7.1);
-    this.bulbMat.opacity = op * flicker; this.lampLight.intensity = op * 5.2 * flicker; this.coldRim.intensity = op * 2.2;
+    const flicker = 0.84 + 0.16 * Math.sin(time * 24.0) * Math.sin(time * 7.1);
+    this.bulbMat.opacity = op * flicker; this.bulbHaloMat.opacity = op * 0.65 * flicker;
+    this.lampLight.intensity = op * 5.6 * flicker; this.coldRim.intensity = op * 2.2;
     this.dustMat.opacity = op * (moving ? 0.55 : 0.16);
     if (op > 0.01) {
       for (let i = 0; i < this.dustPos.length / 3; i++) {
-        this.dustPos[i * 3 + 1] -= (moving ? 0.85 : 0.18) * dt;
+        this.dustPos[i * 3 + 1] -= (moving ? 0.88 : 0.18) * dt;
         if (this.dustPos[i * 3 + 1] < 0.05) { this.dustPos[i * 3] = (Math.random() - 0.5) * r * 1.9; this.dustPos[i * 3 + 1] = this.height - 0.1; this.dustPos[i * 3 + 2] = (Math.random() - 0.5) * r * 1.9; }
       }
       this.dustGeo.attributes.position.needsUpdate = true;
@@ -483,7 +678,8 @@ export class ShrinkingRoom {
     this.walls[0].panel.geometry.dispose(); this.walls[0].colL.geometry.dispose();
     this.floor.geometry.dispose(); this.ceil.geometry.dispose();
     this.wallMat.dispose(); this.beamMat.dispose(); this.floorMat.dispose(); this.ceilMat.dispose();
-    this.bulbMat.dispose(); this.dustGeo.dispose(); this.dustMat.dispose(); this.wallTex.dispose();
+    this.bulbMat.dispose(); this.bulbHaloMat.dispose(); this.haloTex.dispose();
+    this.dustGeo.dispose(); this.dustMat.dispose(); this.wallTex.dispose();
   }
 }
 
@@ -550,58 +746,174 @@ export class FloatingClocks {
   }
 }
 
+// ---------------------------------------------------------------------------
+// SCENE 3: TRUE Jagged Irregular Torn Paper Shreds (NO squares! NO dark patches!)
+// ---------------------------------------------------------------------------
 export class ShreddedPhoto {
-  constructor(texture, { cols = 8, rows = 6, width = 1.28, height = 0.96 } = {}) {
-    this.group = new THREE.Group(); this.group.renderOrder = 24;
-    this.width = width; this.height = height; this.state = 'shattered';
-    this.frontMat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, transparent: true, opacity: 0.98 });
-    const pw = width / cols, ph = height / rows;
-    this.pieces = []; this.geos = [];
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const geo = new THREE.PlaneGeometry(pw * 1.035, ph * 1.035, 1, 1);
-        const uv = geo.attributes.uv;
-        const u0 = c / cols, u1 = (c + 1) / cols, v0 = 1 - (r + 1) / rows, v1 = 1 - r / rows;
-        uv.setXY(0, u0, v1); uv.setXY(1, u1, v1); uv.setXY(2, u0, v0); uv.setXY(3, u1, v0); uv.needsUpdate = true;
-        this.geos.push(geo);
-        const mesh = new THREE.Mesh(geo, this.frontMat); mesh.renderOrder = 24;
-        const tx = (c - (cols - 1) * 0.5) * pw, ty = ((rows - 1) * 0.5 - r) * ph;
-        const sx = tx * 1.45 + (Math.random() - 0.5) * 0.85, sy = ty * 1.35 + (Math.random() - 0.5) * 0.58, sz = (Math.random() - 0.5) * 0.72;
-        const sRot = new THREE.Euler((Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.2);
-        mesh.position.set(sx, sy, sz); mesh.rotation.copy(sRot); this.group.add(mesh);
-        this.pieces.push({
-          mesh, targetPos: new THREE.Vector3(tx, ty, 0), scatterPos: new THREE.Vector3(sx, sy, sz), scatterRot: sRot,
-          orbitAngle: Math.random() * 6.28, orbitRadius: 1.15 + Math.random() * 0.75, orbitY: (Math.random() - 0.4) * 0.9, phase: Math.random() * 6.28,
-        });
+  constructor(texture, { width = 1.28, height = 0.96, count = 26 } = {}) {
+    this.group = new THREE.Group();
+    this.group.renderOrder = 24;
+    this.width = width; this.height = height;
+    this.state = 'shattered';
+
+    // Unlit, toneMapped: false, opaque -> zero dark regions, crisp full bright photo!
+    this.frontMat = new THREE.MeshBasicMaterial({
+      map: texture, side: THREE.DoubleSide, toneMapped: false,
+    });
+    // Subtle torn off-white paper backing peeking right behind jagged edges
+    this.backMat = new THREE.MeshBasicMaterial({
+      color: 0xe6dfd0, side: THREE.DoubleSide, toneMapped: false,
+    });
+
+    // Generate organic Voronoi seed points inside [0..1] x [0..1]
+    const seeds = [];
+    for (let i = 0; i < count; i++) {
+      seeds.push([0.06 + Math.random() * 0.88, 0.06 + Math.random() * 0.88]);
+    }
+
+    // Clip unit square [0,1]x[0,1] against each Voronoi neighbor half-plane (Sutherland-Hodgman)
+    const clipPoly = (poly, nx, ny, c) => {
+      const out = [];
+      for (let i = 0; i < poly.length; i++) {
+        const a = poly[i], b = poly[(i + 1) % poly.length];
+        const da = nx * a[0] + ny * a[1] - c;
+        const db = nx * b[0] + ny * b[1] - c;
+        if (da <= 0) {
+          out.push(a);
+          if (db > 0) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+        } else if (db <= 0) {
+          const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        }
       }
+      return out;
+    };
+
+    this.pieces = [];
+    this.geos = [];
+
+    for (let i = 0; i < seeds.length; i++) {
+      const [sx, sy] = seeds[i];
+      let poly = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      for (let j = 0; j < seeds.length; j++) {
+        if (i === j) continue;
+        const [ox, oy] = seeds[j];
+        const nx = ox - sx, ny = oy - sy;
+        const mx = (sx + ox) * 0.5, my = (sy + oy) * 0.5;
+        poly = clipPoly(poly, nx, ny, nx * mx + ny * my);
+        if (poly.length < 3) break;
+      }
+      if (poly.length < 3) continue;
+
+      // Compute centroid in UV space
+      let cx = 0, cy = 0;
+      for (const p of poly) { cx += p[0]; cy += p[1]; }
+      cx /= poly.length; cy /= poly.length;
+
+      // Subdivide each torn edge with jagged random paper-rip teeth!
+      const jagged = [];
+      for (let k = 0; k < poly.length; k++) {
+        const a = poly[k], b = poly[(k + 1) % poly.length];
+        jagged.push(a);
+        const ex = b[0] - a[0], ey = b[1] - a[1];
+        const len = Math.hypot(ex, ey);
+        if (len > 0.06) {
+          const nx = -ey / len, ny = ex / len;
+          const steps = len > 0.16 ? 3 : 2;
+          for (let s = 1; s < steps; s++) {
+            const t = s / steps;
+            const rip = (Math.random() - 0.5) * 0.018;
+            jagged.push([
+              THREE.MathUtils.clamp(a[0] + ex * t + nx * rip, 0, 1),
+              THREE.MathUtils.clamp(a[1] + ey * t + ny * rip, 0, 1),
+            ]);
+          }
+        }
+      }
+
+      // Build fan-triangulated geometry centered at centroid with EXACT UVs
+      const verts = [], uvs = [], indices = [];
+      const expand = 1.04; // tiny overlap seals seams when reassembled
+      verts.push(0, 0, 0); uvs.push(cx, cy);
+      for (let k = 0; k < jagged.length; k++) {
+        const pu = jagged[k][0], pv = jagged[k][1];
+        verts.push((pu - cx) * width * expand, (pv - cy) * height * expand, 0);
+        uvs.push(pu, pv);
+      }
+      for (let k = 1; k <= jagged.length; k++) {
+        indices.push(0, k, k === jagged.length ? 1 : k + 1);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      this.geos.push(geo);
+
+      const pieceGroup = new THREE.Group();
+      const front = new THREE.Mesh(geo, this.frontMat);
+      front.position.z = 0.002;
+      const back = new THREE.Mesh(geo, this.backMat);
+      back.scale.setScalar(1.028); // subtle torn white paper fiber edge
+      pieceGroup.add(back, front);
+      pieceGroup.renderOrder = 24;
+
+      const tx = (cx - 0.5) * width;
+      const ty = (cy - 0.5) * height;
+      const tz = i * 0.0003; // prevents Z-fighting when locked flat
+
+      const scX = tx * 1.65 + (Math.random() - 0.5) * 0.72;
+      const scY = ty * 1.55 + (Math.random() - 0.5) * 0.52;
+      const scZ = (Math.random() - 0.5) * 0.65;
+      const scRot = new THREE.Euler((Math.random() - 0.5) * 1.35, (Math.random() - 0.5) * 1.35, (Math.random() - 0.5) * 1.45);
+      pieceGroup.position.set(scX, scY, scZ);
+      pieceGroup.rotation.copy(scRot);
+      this.group.add(pieceGroup);
+
+      this.pieces.push({
+        mesh: pieceGroup,
+        targetPos: new THREE.Vector3(tx, ty, tz),
+        scatterPos: new THREE.Vector3(scX, scY, scZ),
+        scatterRot: scRot,
+        orbitAngle: Math.random() * Math.PI * 2,
+        orbitRadius: 1.15 + Math.random() * 0.7,
+        orbitY: (Math.random() - 0.4) * 0.85,
+        phase: Math.random() * Math.PI * 2,
+      });
     }
     this._v = new THREE.Vector3();
   }
+
   setState(newState) { this.state = newState; }
+
   update(dt, time) {
     const safeDt = Math.min(dt, 0.04);
     for (const p of this.pieces) {
       if (this.state === 'shattered') {
-        this._v.set(p.scatterPos.x + Math.sin(time * 0.9 + p.phase) * 0.045, p.scatterPos.y + Math.cos(time * 0.75 + p.phase) * 0.045, p.scatterPos.z);
+        this._v.set(p.scatterPos.x + Math.sin(time * 0.85 + p.phase) * 0.04, p.scatterPos.y + Math.cos(time * 0.72 + p.phase) * 0.04, p.scatterPos.z);
         p.mesh.position.lerp(this._v, Math.min(1, safeDt * 3.5));
-        p.mesh.rotation.x = p.scatterRot.x + Math.sin(time * 0.8 + p.phase) * 0.14;
-        p.mesh.rotation.y = p.scatterRot.y + Math.cos(time * 0.65 + p.phase) * 0.14;
+        p.mesh.rotation.x = p.scatterRot.x + Math.sin(time * 0.78 + p.phase) * 0.14;
+        p.mesh.rotation.y = p.scatterRot.y + Math.cos(time * 0.62 + p.phase) * 0.14;
         p.mesh.rotation.z = p.scatterRot.z;
       } else if (this.state === 'assembling' || this.state === 'whole') {
-        const rate = Math.min(1, safeDt * 4.8);
+        const rate = Math.min(1, safeDt * 5.2);
         p.mesh.position.lerp(p.targetPos, rate);
         p.mesh.rotation.x = THREE.MathUtils.lerp(p.mesh.rotation.x, 0, rate);
         p.mesh.rotation.y = THREE.MathUtils.lerp(p.mesh.rotation.y, 0, rate);
         p.mesh.rotation.z = THREE.MathUtils.lerp(p.mesh.rotation.z, 0, rate);
       } else if (this.state === 'orbiting') {
-        p.orbitAngle += safeDt * 0.55;
+        p.orbitAngle += safeDt * 0.58;
         this._v.set(Math.cos(p.orbitAngle) * p.orbitRadius, p.orbitY + Math.sin(time * 1.2 + p.phase) * 0.08, Math.sin(p.orbitAngle) * p.orbitRadius + 1.35);
         p.mesh.position.lerp(this._v, Math.min(1, safeDt * 2.0));
-        p.mesh.rotation.x += safeDt * 0.6; p.mesh.rotation.y += safeDt * 0.85;
+        p.mesh.rotation.x += safeDt * 0.65; p.mesh.rotation.y += safeDt * 0.88;
       }
     }
   }
-  dispose() { this.geos.forEach(g => g.dispose()); this.frontMat.dispose(); }
+
+  dispose() {
+    this.geos.forEach(g => g.dispose());
+    this.frontMat.dispose();
+    this.backMat.dispose();
+  }
 }
 
 export function createMemoryCloud(texture, size = 0.92) {
@@ -627,24 +939,30 @@ export function createMemoryCloud(texture, size = 0.92) {
 
 export function createLightPortal() {
   const group = new THREE.Group(); group.renderOrder = 18;
-  const outerGeo = new THREE.RingGeometry(0.95, 1.52, 40);
+  const outerGeo = new THREE.RingGeometry(0.95, 1.56, 44);
   const outerMat = new THREE.MeshBasicMaterial({ color: 0xffe4a1, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const innerGeo = new THREE.CircleGeometry(1.02, 40);
+  const innerGeo = new THREE.CircleGeometry(1.02, 44);
   const innerMat = new THREE.MeshBasicMaterial({ color: 0xfff8e2, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const haloTex = makeSoftDotTexture(128);
+  const haloMat = new THREE.SpriteMaterial({ map: haloTex, color: 0xffd578, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const halo = new THREE.Sprite(haloMat); halo.scale.set(5.2, 6.2, 1);
   const inner = new THREE.Mesh(innerGeo, innerMat); inner.position.z = -0.02;
-  group.add(new THREE.Mesh(outerGeo, outerMat), inner); group.position.set(0, 1.75, -3.6); group.visible = false;
+  group.add(halo, new THREE.Mesh(outerGeo, outerMat), inner); group.position.set(0, 1.75, -3.6); group.visible = false;
   return {
     group,
-    setState(openAmount, op) { const s = THREE.MathUtils.clamp(openAmount, 0.01, 1.38); group.scale.set(s, s * 1.25, 1); outerMat.opacity = op * 0.72; innerMat.opacity = op * 0.85; group.visible = op > 0.01; },
-    dispose() { outerGeo.dispose(); outerMat.dispose(); innerGeo.dispose(); innerMat.dispose(); },
+    setState(openAmount, op) {
+      const s = THREE.MathUtils.clamp(openAmount, 0.01, 1.42);
+      group.scale.set(s, s * 1.28, 1); outerMat.opacity = op * 0.78; innerMat.opacity = op * 0.88; haloMat.opacity = op * 0.65; group.visible = op > 0.01;
+    },
+    dispose() { outerGeo.dispose(); outerMat.dispose(); innerGeo.dispose(); innerMat.dispose(); haloMat.dispose(); haloTex.dispose(); },
   };
 }
 
 export function createMosqueAtmosphere() {
   const group = new THREE.Group(); group.renderOrder = 20;
-  const beamGeo = new THREE.ConeGeometry(1.25, 7.6, 24, 1, true);
+  const beamGeo = new THREE.ConeGeometry(1.35, 8.2, 24, 1, true);
   const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe7ad, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(beamGeo, beamMat); b.position.set(-1.8 + i * 1.8, 3.0, -2.5 + i * 0.5); b.rotation.z = -0.36; b.rotation.x = 0.14; group.add(b); }
+  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(beamGeo, beamMat); b.position.set(-1.9 + i * 1.9, 3.1, -2.5 + i * 0.5); b.rotation.z = -0.36; b.rotation.x = 0.14; group.add(b); }
   const dustCount = 260, pos = new Float32Array(dustCount * 3);
   for (let i = 0; i < dustCount; i++) { pos[i * 3] = (Math.random() - 0.5) * 9; pos[i * 3 + 1] = 0.3 + Math.random() * 4.2; pos[i * 3 + 2] = (Math.random() - 0.5) * 9; }
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -653,7 +971,7 @@ export function createMosqueAtmosphere() {
   group.add(new THREE.Points(dustGeo, dustMat));
   return {
     group,
-    setIntensity(a) { const v = THREE.MathUtils.clamp(a, 0, 1); beamMat.opacity = v * 0.1; dustMat.opacity = v * 0.68; group.visible = v > 0.01; },
+    setIntensity(a) { const v = THREE.MathUtils.clamp(a, 0, 1); beamMat.opacity = v * 0.11; dustMat.opacity = v * 0.72; group.visible = v > 0.01; },
     update(dt, time) {
       if (!group.visible) return;
       for (let i = 0; i < dustCount; i++) { pos[i * 3 + 1] += Math.sin(time * 0.4 + i) * 0.04 * dt + 0.025 * dt; pos[i * 3] += Math.cos(time * 0.3 + i * 0.7) * 0.03 * dt; if (pos[i * 3 + 1] > 4.6) pos[i * 3 + 1] = 0.35; }
@@ -674,14 +992,40 @@ export function createSkyGradient() {
   return { mesh, setColors(t, b) { mat.uniforms.uTop.value.set(t); mat.uniforms.uBottom.value.set(b); }, dispose() { geo.dispose(); mat.dispose(); } };
 }
 
+// ---------------------------------------------------------------------------
+// Spatial Audio Engine + Continuous Uncut Soundtrack (motivation.mp3)
+// ---------------------------------------------------------------------------
 export class AudioEngine {
-  constructor() { this.ctx = null; this.master = null; this.tracks = new Map(); this.unlocked = false; }
+  constructor() { this.ctx = null; this.master = null; this.tracks = new Map(); this.musicGain = null; this.musicStarted = false; this.unlocked = false; }
   unlock() {
     if (this.unlocked) return; const Ctx = window.AudioContext || window.webkitAudioContext; if (!Ctx) return;
     this.ctx = new Ctx(); this.master = this.ctx.createGain(); this.master.gain.value = 0.88; this.master.connect(this.ctx.destination);
     if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); this.unlocked = true;
   }
-  async playLoop(name, url, volume = 0.65, fadeSec = 1.6) {
+  /**
+   * Plays a continuous background song (motivation.mp3) across ALL scenes.
+   * NEVER affected by fadeOutAll()!
+   */
+  async playMusicLoop(url = './audio/motivation.mp3', volume = 0.52) {
+    this.unlock(); if (!this.ctx || this.musicStarted) return;
+    this.musicStarted = true;
+    this.musicGain = this.ctx.createGain();
+    this.musicGain.gain.value = 0.001;
+    this.musicGain.connect(this.master);
+    try {
+      const res = await fetch(url); if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const buffer = await this.ctx.decodeAudioData(await res.arrayBuffer());
+      const src = this.ctx.createBufferSource(); src.buffer = buffer; src.loop = true; src.connect(this.musicGain); src.start();
+      this._fadeGain(this.musicGain, volume, 2.2);
+    } catch (err) {
+      this.musicStarted = false;
+      console.warn('[AudioEngine] motivation.mp3 failed:', err?.message || err);
+    }
+  }
+  duckMusic(targetVol = 0.28, sec = 0.6) {
+    if (this.musicGain && this.ctx) this._fadeGain(this.musicGain, targetVol, sec);
+  }
+  async playLoop(name, url, volume = 0.55, fadeSec = 1.6) {
     this.unlock(); if (!this.ctx) return;
     const ex = this.tracks.get(name); if (ex) { this._fadeGain(ex.gain, volume, fadeSec); return; }
     const gain = this.ctx.createGain(); gain.gain.value = 0.0001; gain.connect(this.master);
@@ -693,11 +1037,11 @@ export class AudioEngine {
     } catch {
       if (name === 'storm') {
         const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
-        const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.42;
+        const d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.36;
         const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-        const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 820;
+        const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 780;
         src.connect(lp); lp.connect(gain); src.start();
-        this.tracks.set(name, { src, gain }); this._fadeGain(gain, volume * 0.65, fadeSec);
+        this.tracks.set(name, { src, gain }); this._fadeGain(gain, volume * 0.6, fadeSec);
       }
     }
   }
@@ -732,7 +1076,7 @@ export class AudioEngine {
     g.gain.setValueAtTime(v, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
     o.connect(g); g.connect(this.master); o.start(now); o.stop(now + 0.065);
   }
-  playHeartbeat(v = 0.6) {
+  playHeartbeat(v = 0.62) {
     if (!this.ctx) return;
     const p = (off, f, a) => {
       const now = this.ctx.currentTime + off, o = this.ctx.createOscillator(), g = this.ctx.createGain();
